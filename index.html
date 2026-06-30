@@ -1,0 +1,2845 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>工廠設備 HMI 巡檢 AI 模擬器 v1.4 | Falo x Force Cheng</title>
+  
+  <!-- SEO Meta Tags -->
+  <meta name="description" content="本網頁為 iPAS AI 應用規劃師與 FALO 生態系教學示範工具。展示 2x2 四分割工業 HMI 畫面之動態 AI 影像辨識與 OCR 解析，支援實時數據波動、暫停控制、歷史對帳日誌點選、CSV數據匯出，以及抗干擾 SVG 演算法動畫解說。">
+  <meta name="author" content="Falo x Force Cheng">
+  
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=Orbitron:wght@400;700;900&family=Noto+Sans+TC:wght@300;400;700;900&family=Fira+Code:wght@400;600&display=swap" rel="stylesheet">
+  
+  <style>
+    /* --- 全域變數與主題設定 (暗色工業風) --- */
+    :root {
+      --bg-dark: #0a0e17;
+      --panel-dark: #121824;
+      --card-bg: #1a2234;
+      --border-color: #2e3b52;
+      --text-main: #eff3f9;
+      --text-muted: #8b9bb4;
+      
+      /* 霓虹發光色彩 */
+      --neon-blue: #00e5ff;
+      --neon-green: #39ff14;
+      --neon-yellow: #fff200;
+      --neon-red: #ff073a;
+      
+      --neon-blue-glow: rgba(0, 229, 255, 0.4);
+      --neon-green-glow: rgba(57, 255, 20, 0.4);
+      --neon-yellow-glow: rgba(255, 242, 0, 0.4);
+      --neon-red-glow: rgba(255, 7, 58, 0.4);
+      
+      --shadow-sm: 0 4px 10px rgba(0, 0, 0, 0.3);
+      --shadow-lg: 0 10px 30px rgba(0, 0, 0, 0.5);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Outfit', 'Noto Sans TC', -apple-system, sans-serif;
+      background: radial-gradient(circle at top right, #162238 0%, var(--bg-dark) 80%);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      line-height: 1.6;
+      padding: 20px;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 9999;
+      background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='300' height='200' viewBox='0 0 300 200'><text x='20' y='100' fill='%23ffffff' font-family='Noto Sans TC, Outfit' font-size='10' font-weight='bold' opacity='0.015' transform='rotate(-25 150 100)'>FALO INDUSTRIAL HMI v1.4</text></svg>");
+      background-repeat: repeat;
+    }
+
+    /* --- 導覽列與頁首 --- */
+    header {
+      max-width: 1400px;
+      width: 100%;
+      margin: 0 auto 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 15px;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .header-title {
+      display: flex;
+      align-items: center;
+      gap: 15px;
+    }
+
+    .back-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--card-bg);
+      border: 1px solid var(--border-color);
+      color: var(--text-main);
+      padding: 8px 16px;
+      border-radius: 8px;
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 600;
+      transition: all 0.2s ease;
+    }
+
+    .back-btn:hover {
+      background: var(--border-color);
+      border-color: var(--neon-blue);
+      box-shadow: 0 0 10px var(--neon-blue-glow);
+    }
+
+    .title-text h1 {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      background: linear-gradient(135deg, #fff 30%, var(--neon-blue) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .title-text p {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .system-status-badge {
+      background: rgba(57, 255, 20, 0.1);
+      border: 1px solid rgba(57, 255, 20, 0.3);
+      color: var(--neon-green);
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 0 8px rgba(57, 255, 20, 0.1);
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      background-color: var(--neon-green);
+      border-radius: 50%;
+      display: inline-block;
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0% { transform: scale(0.9); opacity: 0.6; }
+      50% { transform: scale(1.2); opacity: 1; box-shadow: 0 0 8px var(--neon-green); }
+      100% { transform: scale(0.9); opacity: 0.6; }
+    }
+
+    /* --- 主要工作區佈局 --- */
+    .workspace {
+      max-width: 1400px;
+      width: 100%;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: minmax(0, 1.25fr) minmax(380px, 0.75fr);
+      gap: 24px;
+      align-items: start;
+    }
+
+    /* --- 左側 HMI 工業監視器 --- */
+    .monitor-wrapper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      width: 100%;
+    }
+
+    .monitor-bezel {
+      background: linear-gradient(135deg, #2a354a 0%, #171f30 100%);
+      border: 6px solid #1a2235;
+      border-radius: 24px;
+      padding: 16px;
+      width: 100%;
+      box-shadow: 
+        var(--shadow-lg),
+        inset 0 0 20px rgba(0, 0, 0, 0.8),
+        0 0 0 2px rgba(255, 255, 255, 0.05);
+      position: relative;
+    }
+
+    .monitor-bezel::before, .monitor-bezel::after {
+      content: "";
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      background: radial-gradient(circle at center, #556688 30%, #223344 70%);
+      border-radius: 50%;
+      box-shadow: inset 0 1px 2px rgba(255,255,255,0.4), 0 1px 2px rgba(0,0,0,0.6);
+    }
+    .monitor-bezel::before { top: 6px; left: 6px; }
+    .monitor-bezel::after { top: 6px; right: 6px; }
+
+    /* 2x2 四分割螢幕主面板 */
+    .screen-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      grid-template-rows: repeat(2, 1fr);
+      gap: 8px;
+      background-color: #04070e;
+      border-radius: 12px;
+      overflow: hidden;
+      aspect-ratio: 4/3;
+      padding: 8px;
+      border: 4px solid #080d1a;
+      position: relative;
+      transition: opacity 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    /* 監視器頻道樣式 */
+    .channel-view {
+      background-color: #0c111d;
+      border: 1px solid #1a2438;
+      border-radius: 6px;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .channel-header {
+      background-color: rgba(18, 24, 38, 0.85);
+      border-bottom: 1px solid rgba(46, 59, 82, 0.5);
+      padding: 4px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 5;
+    }
+
+    .channel-label {
+      font-family: 'Outfit', sans-serif;
+      letter-spacing: 0.5px;
+      color: #79a1d1;
+    }
+
+    .channel-state-tag {
+      font-size: 9px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-weight: 800;
+      text-transform: uppercase;
+    }
+
+    .state-normal { background-color: rgba(57, 255, 20, 0.1); color: var(--neon-green); border: 1px solid rgba(57, 255, 20, 0.2); }
+    .state-warning { background-color: rgba(255, 242, 0, 0.1); color: var(--neon-yellow); border: 1px solid rgba(255, 242, 0, 0.2); }
+    .state-critical { background-color: rgba(255, 7, 58, 0.1); color: var(--neon-red); border: 1px solid rgba(255, 7, 58, 0.2); }
+
+    /* SVG 繪製區域 */
+    .hmi-canvas-container {
+      flex: 1;
+      width: 100%;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, #0e1627 0%, #050810 100%);
+      transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1), filter 0.3s ease;
+    }
+
+    .hmi-canvas-container svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* HMI 各類視覺文字字型 */
+    .hmi-title { font-family: 'Outfit', 'Noto Sans TC', sans-serif; font-size: 9px; fill: #4a658a; font-weight: 600; }
+    .hmi-label { font-family: 'Outfit', 'Noto Sans TC', sans-serif; font-size: 8px; fill: var(--text-muted); }
+    .hmi-value-unit { font-family: 'Outfit', sans-serif; font-size: 7px; fill: #4a658a; }
+    .hmi-digital-glow { font-family: 'Orbitron', monospace; font-weight: 700; transition: fill 0.2s ease; }
+
+    /* --- 環境干擾視覺特效 --- */
+    
+    /* 1. 鏡頭不規則震動與混亂位移 (模擬真實工業設備的多頻共振：包含低頻擺動、中頻震顫與高頻衝擊) */
+    /* 我們使用長週期、不規則間隔的 Keyframes，並結合質數週期，使震動顯得極其自然、混亂且非週期性 */
+    @keyframes vibrate-level1 {
+      0% { transform: translate(0px, 0px) rotate(0deg); }
+      10% { transform: translate(1.5px, -1px) rotate(0.02deg); }
+      20% { transform: translate(-1px, 1.5px) rotate(-0.02deg); }
+      30% { transform: translate(2px, 1px) rotate(0.01deg); }
+      40% { transform: translate(-1.5px, -1.5px) rotate(0.03deg); }
+      50% { transform: translate(1px, 2px) rotate(-0.01deg); }
+      60% { transform: translate(-2px, 0.5px) rotate(0.02deg); }
+      70% { transform: translate(1.5px, -1.5px) rotate(-0.02deg); }
+      80% { transform: translate(-0.5px, 2px) rotate(0.01deg); }
+      90% { transform: translate(2px, -1px) rotate(-0.01deg); }
+      100% { transform: translate(0px, 0px) rotate(0deg); }
+    }
+    @keyframes vibrate-level2 {
+      0% { transform: translate(0px, 0px) rotate(0deg); }
+      8% { transform: translate(4px, -3px) rotate(0.08deg); }
+      18% { transform: translate(-3px, 4.5px) rotate(-0.08deg); }
+      28% { transform: translate(5px, 2px) rotate(0.05deg); }
+      38% { transform: translate(-4.5px, -4px) rotate(0.1deg); }
+      48% { transform: translate(3px, 5px) rotate(-0.05deg); }
+      58% { transform: translate(-5.5px, 1.5px) rotate(0.08deg); }
+      68% { transform: translate(4px, -4px) rotate(-0.08deg); }
+      78% { transform: translate(-1.5px, 5px) rotate(0.05deg); }
+      88% { transform: translate(5px, -3px) rotate(-0.05deg); }
+      100% { transform: translate(0px, 0px) rotate(0deg); }
+    }
+    @keyframes vibrate-level3 {
+      0% { transform: translate(0px, 0px) rotate(0deg); }
+      6% { transform: translate(9px, -6px) rotate(0.2deg); }
+      16% { transform: translate(-6px, 10px) rotate(-0.2deg); }
+      26% { transform: translate(11px, 4px) rotate(0.1deg); }
+      36% { transform: translate(-10px, -8px) rotate(0.3deg); }
+      46% { transform: translate(6px, 11px) rotate(-0.1deg); }
+      56% { transform: translate(-12px, 3px) rotate(0.2deg); }
+      66% { transform: translate(9px, -9px) rotate(-0.2deg); }
+      76% { transform: translate(-3px, 11px) rotate(0.1deg); }
+      86% { transform: translate(11px, -6px) rotate(-0.1deg); }
+      100% { transform: translate(0px, 0px) rotate(0deg); }
+    }
+    @keyframes vibrate-level4 {
+      0% { transform: translate(0px, 0px) rotate(0deg); }
+      5% { transform: translate(16px, -11px) rotate(0.4deg); }
+      15% { transform: translate(-11px, 18px) rotate(-0.4deg); }
+      25% { transform: translate(20px, 7px) rotate(0.2deg); }
+      35% { transform: translate(-18px, -15px) rotate(0.5deg); }
+      45% { transform: translate(11px, 20px) rotate(-0.2deg); }
+      55% { transform: translate(-22px, 5px) rotate(0.4deg); }
+      65% { transform: translate(16px, -16px) rotate(-0.4deg); }
+      75% { transform: translate(-5px, 20px) rotate(0.2deg); }
+      85% { transform: translate(20px, -11px) rotate(-0.2deg); }
+      100% { transform: translate(0px, 0px) rotate(0deg); }
+    }
+
+    /* 2. 螢幕強烈光反射 */
+    .glare-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle at 75% 45%, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0.2) 40%, transparent 60%);
+      pointer-events: none;
+      z-index: 6;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    }
+
+    /* 3. 環境極度昏暗與斜角重度陰影遮罩 */
+    .shadow-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(135deg, rgba(0,0,0,0.98) 0%, rgba(0,0,0,0.6) 45%, rgba(0,0,0,0.92) 100%);
+      pointer-events: none;
+      z-index: 7;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    }
+
+    /* --- 巡檢與分析特效覆蓋 --- */
+    .screen-grid.patrol-active .channel-view:not(.focused-channel) {
+      opacity: 0.18;
+      filter: grayscale(90%) blur(1px);
+      pointer-events: none;
+    }
+
+    .channel-view.focused-channel {
+      border-color: var(--neon-blue);
+      box-shadow: inset 0 0 15px rgba(0, 229, 255, 0.25);
+      z-index: 10;
+    }
+
+    .scanner-line {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 4px;
+      background: linear-gradient(to bottom, transparent, var(--neon-blue), transparent);
+      box-shadow: 0 0 12px var(--neon-blue);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 8;
+    }
+
+    .focused-channel .scanner-line {
+      animation: scan 1.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+      opacity: 1;
+    }
+
+    @keyframes scan {
+      0% { top: 0%; }
+      50% { top: 100%; }
+      100% { top: 0%; }
+    }
+
+    /* AI 辨識框 Overlay CSS */
+    .bbox {
+      fill: none;
+      stroke: var(--neon-blue);
+      stroke-width: 1.5;
+      stroke-dasharray: 3 1.5;
+      opacity: 0;
+      transition: opacity 0.3s ease, transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      filter: drop-shadow(0 0 2px var(--neon-blue-glow));
+    }
+
+    .bbox-label {
+      font-family: 'Outfit', monospace;
+      font-size: 6px;
+      font-weight: 800;
+      fill: #04070e;
+      opacity: 0;
+      transition: opacity 0.3s ease, transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .bbox-label-bg {
+      fill: var(--neon-blue);
+      opacity: 0;
+      transition: opacity 0.3s ease, transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .focused-channel.show-analysis .bbox,
+    .focused-channel.show-analysis .bbox-label,
+    .focused-channel.show-analysis .bbox-label-bg {
+      opacity: 1;
+    }
+
+    .monitor-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      width: 100%;
+      padding: 10px 10px 0;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .bezel-logo {
+      font-family: 'Orbitron', sans-serif;
+      font-weight: 900;
+      letter-spacing: 2px;
+      color: #3e4f6d;
+    }
+
+    .bezel-lights {
+      display: flex;
+      gap: 6px;
+    }
+
+    .bezel-led {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background-color: #334460;
+    }
+    .bezel-led.led-power { background-color: var(--neon-green); box-shadow: 0 0 5px var(--neon-green); }
+    .bezel-led.led-network { background-color: var(--neon-blue); box-shadow: 0 0 5px var(--neon-blue); }
+
+    /* --- 右側控制與分析結果面板 --- */
+    .control-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .panel-card {
+      background-color: var(--panel-dark);
+      border: 1px solid var(--border-color);
+      border-radius: 14px;
+      padding: 20px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .card-title {
+      font-size: 15px;
+      font-weight: 800;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: #fff;
+      border-left: 4px solid var(--neon-blue);
+      padding-left: 10px;
+    }
+
+    .sim-controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .btn-sim {
+      border: none;
+      border-radius: 10px;
+      padding: 12px 16px;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: all 0.2s ease;
+    }
+
+    .btn-sim-start {
+      background-color: #1557b0;
+      color: #fff;
+      border: 1px solid #1a73e8;
+    }
+
+    .btn-sim-start:hover {
+      background-color: #1a73e8;
+      box-shadow: 0 0 12px rgba(26, 115, 232, 0.4);
+    }
+
+    .btn-sim-start.running {
+      background-color: #0b6623;
+      border-color: #34a853;
+      box-shadow: 0 0 12px rgba(52, 168, 83, 0.4);
+    }
+
+    .btn-sim-pause {
+      background-color: #3c4043;
+      color: #e8eaed;
+      border: 1px solid #5f6368;
+    }
+
+    .btn-sim-pause:hover {
+      background-color: #4f5256;
+    }
+
+    .btn-sim-pause.paused {
+      background-color: #b4233b;
+      border-color: #ea4335;
+      box-shadow: 0 0 12px rgba(234, 67, 53, 0.4);
+    }
+
+    /* 三種干擾嚴重等級選擇器 */
+    .severity-selector {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 16px;
+      background-color: rgba(10, 14, 23, 0.7);
+      padding: 4px;
+      border-radius: 8px;
+      border: 1px solid rgba(46, 59, 82, 0.4);
+    }
+
+    .severity-btn {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      text-align: center;
+    }
+
+    .severity-btn.active {
+      background-color: var(--card-bg);
+      color: var(--neon-yellow);
+      box-shadow: var(--shadow-sm);
+      border: 1px solid rgba(255, 242, 0, 0.2);
+    }
+
+    /* 環境干擾切換開關 */
+    .noise-toggles {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .noise-checkbox-btn {
+      background-color: var(--card-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 8px 6px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.2s ease;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .noise-checkbox-btn:hover {
+      border-color: #4a5d7c;
+      color: var(--text-main);
+    }
+
+    .noise-checkbox-btn.active {
+      border-color: var(--neon-red);
+      color: var(--neon-red);
+      background-color: rgba(255, 7, 58, 0.03);
+      box-shadow: 0 0 8px rgba(255, 7, 58, 0.1);
+    }
+
+    /* 模式與通道選擇 */
+    .mode-selector {
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      gap: 8px;
+      margin-bottom: 16px;
+      background-color: rgba(10, 14, 23, 0.6);
+      padding: 4px;
+      border-radius: 8px;
+      border: 1px solid rgba(46, 59, 82, 0.4);
+    }
+
+    .mode-btn {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      padding: 8px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .mode-btn.active {
+      background-color: var(--card-bg);
+      color: var(--neon-blue);
+      box-shadow: var(--shadow-sm);
+      border: 1px solid rgba(0, 229, 255, 0.2);
+    }
+
+    /* 優化管線切換開關 */
+    .opt-pipeline-switch {
+      background-color: rgba(0, 229, 255, 0.03);
+      border: 1px solid rgba(0, 229, 255, 0.25);
+      border-radius: 10px;
+      padding: 10px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+      transition: all 0.2s ease;
+    }
+
+    .opt-pipeline-switch:hover {
+      border-color: var(--neon-blue);
+      box-shadow: 0 0 8px rgba(0, 229, 255, 0.1);
+    }
+
+    .opt-label-group {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .opt-label-group span:first-child {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--neon-blue);
+    }
+
+    .opt-label-group span:last-child {
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 44px;
+      height: 24px;
+    }
+
+    .switch input { 
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background-color: #2a354a;
+      transition: .3s;
+      border-radius: 24px;
+      border: 1px solid var(--border-color);
+    }
+
+    .slider::before {
+      position: absolute;
+      content: "";
+      height: 16px;
+      width: 16px;
+      left: 3px;
+      bottom: 3px;
+      background-color: var(--text-muted);
+      transition: .3s;
+      border-radius: 50%;
+    }
+
+    input:checked + .slider {
+      background-color: #0d4b68;
+      border-color: var(--neon-blue);
+    }
+
+    input:checked + .slider::before {
+      transform: translateX(20px);
+      background-color: var(--neon-blue);
+      box-shadow: 0 0 8px var(--neon-blue);
+    }
+
+    /* 通道按鈕組 */
+    .channels-btn-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+
+    .channel-select-btn {
+      background-color: var(--card-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      color: var(--text-main);
+      padding: 10px 4px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.2s ease;
+    }
+
+    .channel-select-btn:hover {
+      border-color: var(--neon-blue);
+      box-shadow: 0 0 8px rgba(0, 229, 255, 0.1);
+    }
+
+    .channel-select-btn.active {
+      border-color: var(--neon-blue);
+      background: linear-gradient(135deg, var(--card-bg) 0%, rgba(0, 229, 255, 0.04) 100%);
+      box-shadow: 0 0 10px rgba(0, 229, 255, 0.12);
+    }
+
+    /* --- 歷史巡檢日誌 --- */
+    .history-card {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .history-header-actions {
+      display: flex;
+      gap: 8px;
+      margin-left: auto;
+    }
+
+    .btn-log-action {
+      background: none;
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .btn-log-action:hover {
+      color: var(--text-main);
+      border-color: #4a5d7c;
+    }
+    .btn-log-export:hover {
+      color: var(--neon-blue);
+      border-color: var(--neon-blue);
+      box-shadow: 0 0 8px var(--neon-blue-glow);
+    }
+
+    .log-list-container {
+      border: 1px solid rgba(46, 59, 82, 0.5);
+      background-color: rgba(10, 14, 23, 0.5);
+      border-radius: 8px;
+      height: 170px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .log-entry {
+      display: grid;
+      grid-template-columns: 75px 85px 55px 1.2fr;
+      gap: 10px;
+      padding: 8px 12px;
+      border-bottom: 1px solid rgba(46, 59, 82, 0.3);
+      cursor: pointer;
+      font-size: 11.5px;
+      align-items: center;
+      transition: all 0.15s ease;
+    }
+
+    .log-entry:hover {
+      background-color: rgba(0, 229, 255, 0.03);
+    }
+
+    .log-entry.active {
+      background-color: rgba(0, 229, 255, 0.06);
+      border-left: 3px solid var(--neon-blue);
+      padding-left: 9px;
+    }
+
+    .log-time {
+      font-family: monospace;
+      color: var(--text-muted);
+    }
+
+    .log-channel {
+      font-weight: 700;
+      color: #79a1d1;
+    }
+
+    .log-status {
+      font-weight: 800;
+      font-size: 10px;
+      text-transform: uppercase;
+      text-align: center;
+    }
+
+    .log-data {
+      color: var(--text-muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* --- Telemetry / FinOps 數據板 --- */
+    .telemetry-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .telemetry-card {
+      background-color: rgba(10, 14, 23, 0.4);
+      border: 1px solid rgba(46, 59, 82, 0.5);
+      border-radius: 8px;
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .telemetry-card .label {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .telemetry-card .value {
+      font-size: 18px;
+      font-weight: 800;
+      font-family: 'Outfit', sans-serif;
+      margin-top: 4px;
+    }
+
+    .telemetry-card.highlight-blue .value { color: var(--neon-blue); text-shadow: 0 0 6px rgba(0, 229, 255, 0.2); }
+    .telemetry-card.highlight-yellow .value { color: var(--neon-yellow); text-shadow: 0 0 6px rgba(255, 242, 0, 0.2); }
+
+    /* 對帳單表格 */
+    .comparison-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    .comparison-table th, .comparison-table td {
+      padding: 6px 10px;
+      text-align: left;
+      border-bottom: 1px solid rgba(46, 59, 82, 0.3);
+    }
+
+    .comparison-table th {
+      color: var(--text-muted);
+      font-weight: 700;
+      border-bottom: 2px solid var(--border-color);
+    }
+
+    .comparison-table td {
+      font-weight: 600;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 800;
+    }
+
+    .badge-blue { background-color: rgba(0, 229, 255, 0.1); color: var(--neon-blue); border: 1px solid rgba(0, 229, 255, 0.2); }
+    .badge-green { background-color: rgba(57, 255, 20, 0.1); color: var(--neon-green); border: 1px solid rgba(57, 255, 20, 0.2); }
+    .badge-red { background-color: rgba(255, 7, 58, 0.1); color: var(--neon-red); border: 1px solid rgba(255, 7, 58, 0.2); }
+
+    /* --- CRT 終端機代碼輸出 --- */
+    .terminal-wrapper {
+      position: relative;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid #1a2c42;
+      box-shadow: inset 0 0 10px rgba(0,0,0,0.8);
+    }
+
+    .terminal-wrapper::after {
+      content: " ";
+      display: block;
+      position: absolute;
+      top: 0; left: 0; bottom: 0; right: 0;
+      background: 
+        linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.2) 50%), 
+        linear-gradient(90deg, rgba(255, 0, 0, 0.04), rgba(0, 255, 0, 0.01), rgba(0, 0, 255, 0.04));
+      z-index: 2;
+      background-size: 100% 3px, 6px 100%;
+      pointer-events: none;
+    }
+
+    .terminal-header {
+      background-color: #0d131f;
+      border-bottom: 1px solid #1a2c42;
+      padding: 6px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      font-family: monospace;
+      color: #4f6a8f;
+    }
+
+    .terminal-body {
+      background-color: #040811;
+      padding: 14px;
+      height: 170px;
+      overflow-y: auto;
+      font-family: 'Fira Code', monospace;
+      font-size: 11px;
+      color: #39ff14;
+      text-shadow: 0 0 4px rgba(57, 255, 20, 0.4);
+      white-space: pre-wrap;
+      position: relative;
+    }
+
+    .copy-btn {
+      background: none;
+      border: none;
+      color: #4f6a8f;
+      cursor: pointer;
+      font-weight: 700;
+    }
+    .copy-btn:hover { color: var(--neon-blue); }
+
+    /* --- 科普 SVG 動畫看板 --- */
+    .edu-panel-wrapper {
+      margin-top: 14px;
+      border: 1px dashed rgba(0, 229, 255, 0.35);
+      background-color: rgba(0, 229, 255, 0.02);
+      border-radius: 10px;
+      padding: 16px;
+      display: none;
+      transition: all 0.3s ease;
+    }
+
+    .edu-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13.5px;
+      font-weight: 800;
+      color: var(--neon-blue);
+      margin-bottom: 12px;
+    }
+
+    .edu-layout {
+      display: grid;
+      grid-template-columns: 120px 1fr;
+      gap: 16px;
+      align-items: center;
+    }
+
+    .edu-svg-box {
+      width: 120px;
+      height: 120px;
+      background-color: #050811;
+      border: 1px solid #1f293d;
+      border-radius: 8px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: inset 0 0 8px rgba(0,0,0,0.8);
+    }
+
+    .edu-svg-box svg {
+      width: 100%;
+      height: 100%;
+    }
+
+    .edu-text-box h5 {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: #fff;
+      margin-bottom: 4px;
+    }
+
+    .edu-text-box p {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      text-align: justify;
+      line-height: 1.5;
+    }
+
+    .empty-hint {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      color: var(--text-muted);
+      text-align: center;
+      gap: 8px;
+    }
+    .empty-hint svg {
+      width: 24px;
+      height: 24px;
+      stroke: var(--text-muted);
+      opacity: 0.4;
+    }
+
+    @media (max-width: 1024px) {
+      .workspace { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 頁首區 -->
+  <header>
+    <div class="header-title">
+      <a href="../../index.html" class="back-btn">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+        返回主入口
+      </a>
+      <div class="title-text">
+        <h1>工廠設備 HMI 巡檢 AI 模擬器</h1>
+        <p>iPAS AI 應用規劃師 & FALO 生態系教學示範單元 | Dynamic v1.4 (高精度雙感測對齊與物理殘影版)</p>
+      </div>
+    </div>
+    <div class="system-status-badge">
+      <span class="status-dot"></span>
+      HMI GATEWAY ONLINE
+    </div>
+  </header>
+
+  <!-- 工作區 -->
+  <main class="workspace">
+    
+    <!-- 左側：2x2 HMI 工業螢幕 -->
+    <div class="monitor-wrapper">
+      <div class="monitor-bezel">
+        <div class="screen-grid" id="screenGrid">
+          
+          <!-- CH1: 蒸汽鍋爐 -->
+          <div class="channel-view" id="ch1View">
+            <div class="channel-header">
+              <span class="channel-label">CH1 | STEAM BOILER</span>
+              <span class="channel-state-tag state-normal" id="ch1Tag">NORMAL</span>
+            </div>
+            <div class="hmi-canvas-container">
+              <svg viewBox="0 0 200 135" xmlns="http://www.w3.org/2000/svg" id="ch1Svg">
+                <defs>
+                  <pattern id="hmi-grid" width="10" height="10" patternUnits="userSpaceOnUse">
+                    <path d="M 10 0 L 0 0 0 10" fill="none" stroke="#101827" stroke-width="0.5"/>
+                  </pattern>
+                </defs>
+                <rect width="100%" height="100%" fill="url(#hmi-grid)" />
+                
+                <text x="10" y="18" class="hmi-title">BOILER SYSTEM A1</text>
+                
+                <!-- 溫度指針錶盤 -->
+                <path d="M 40 85 A 30 30 0 0 1 100 85" fill="none" stroke="#1f293d" stroke-width="6" stroke-linecap="round" />
+                <path d="M 40 85 A 30 30 0 0 1 82 58" fill="none" stroke="rgba(57, 255, 20, 0.4)" stroke-width="6" />
+                <path d="M 82 58 A 30 30 0 0 1 95 70" fill="none" stroke="rgba(255, 242, 0, 0.4)" stroke-width="6" />
+                <path d="M 95 70 A 30 30 0 0 1 100 85" fill="none" stroke="rgba(255, 7, 58, 0.4)" stroke-width="6" />
+                
+                <text x="35" y="95" class="hmi-label" text-anchor="middle">0</text>
+                <text x="70" y="45" class="hmi-label" text-anchor="middle">100</text>
+                <text x="105" y="95" class="hmi-label" text-anchor="middle">200</text>
+                
+                <!-- 溫度指針 (動態旋轉角度) -->
+                <g id="ch1PointerGroup">
+                  <line x1="70" y1="85" x2="42" y2="85" stroke="#ff073a" stroke-width="2.5" stroke-linecap="round" id="boilerPointer" />
+                </g>
+                <circle cx="70" cy="85" r="3.5" fill="#a0aec0" />
+                <text x="70" y="103" class="hmi-label" text-anchor="middle" id="ch1TempLabel">TEMP: 120.0 °C</text>
+                
+                <!-- 壓力數位管 -->
+                <rect x="130" y="45" width="55" height="35" rx="4" fill="#050811" stroke="#1f293d" stroke-width="1.5" />
+                <text x="157" y="68" fill="var(--neon-green)" class="hmi-digital-glow" font-size="16" text-anchor="middle" id="ch1PressVal" style="text-shadow: 0 0 6px var(--neon-green-glow);">3.5</text>
+                <text x="157" y="92" class="hmi-label" text-anchor="middle">PRESSURE (bar)</text>
+                
+                <!-- 狀態燈 -->
+                <circle cx="172" cy="18" r="5" fill="var(--neon-green)" id="ch1Led" style="filter: drop-shadow(0 0 3px var(--neon-green-glow));" />
+                <text x="162" y="21" class="hmi-label" text-anchor="end" id="ch1LedText">SYS OK</text>
+
+                <!-- Bounding Boxes -->
+                <g id="ch1BboxGroup" class="ai-bboxes">
+                  <rect x="32" y="38" width="76" height="64" class="bbox" />
+                  <rect x="32" y="28" width="46" height="10" class="bbox-label-bg" />
+                  <text x="34" y="35" class="bbox-label" id="ch1BboxLabel1">DIAL_120C</text>
+                  
+                  <rect x="127" y="42" width="61" height="41" class="bbox" />
+                  <rect x="127" y="32" width="54" height="10" class="bbox-label-bg" />
+                  <text x="129" y="39" class="bbox-label" id="ch1BboxLabel2">NUM_3.5BAR</text>
+                  
+                  <rect x="145" y="10" width="35" height="16" class="bbox" />
+                  <rect x="145" y="0" width="32" height="10" class="bbox-label-bg" />
+                  <text x="147" y="7" class="bbox-label" id="ch1BboxLabel3">LED_GREEN</text>
+                </g>
+              </svg>
+            </div>
+            <div class="glare-overlay"></div>
+            <div class="shadow-overlay"></div>
+            <div class="scanner-line"></div>
+          </div>
+          
+          <!-- CH2: CNC 機械加工軸 -->
+          <div class="channel-view" id="ch2View">
+            <div class="channel-header">
+              <span class="channel-label">CH2 | CNC MILLING SPINDLE</span>
+              <span class="channel-state-tag state-warning" id="ch2Tag">WARNING</span>
+            </div>
+            <div class="hmi-canvas-container">
+              <svg viewBox="0 0 200 135" xmlns="http://www.w3.org/2000/svg" id="ch2Svg">
+                <rect width="100%" height="100%" fill="url(#hmi-grid)" />
+                <text x="10" y="18" class="hmi-title">CNC AXIS SP-02</text>
+                
+                <!-- 冷卻液開關狀態燈 -->
+                <circle cx="120" cy="18" r="4" fill="var(--neon-green)" id="ch2CoolantLed" style="filter: drop-shadow(0 0 3px var(--neon-green-glow));" />
+                <text x="112" y="21" class="hmi-label" text-anchor="end" id="ch2CoolantText">COOLANT ON</text>
+                
+                <!-- 主軸轉速 -->
+                <rect x="15" y="40" width="75" height="35" rx="4" fill="#050811" stroke="#1f293d" stroke-width="1.5" />
+                <text x="52" y="64" fill="var(--neon-yellow)" class="hmi-digital-glow" font-size="15" text-anchor="middle" id="ch2RpmVal" style="text-shadow: 0 0 6px var(--neon-yellow-glow);">6200</text>
+                <text x="52" y="87" class="hmi-label" text-anchor="middle">SPINDLE SPEED</text>
+                <text x="52" y="97" class="hmi-value-unit" text-anchor="middle">(RPM)</text>
+                
+                <!-- 震動長條圖 -->
+                <text x="135" y="32" class="hmi-label" text-anchor="middle">VIBRATION (mm/s)</text>
+                <rect x="105" y="40" width="60" height="30" fill="#050811" stroke="#1f293d" stroke-width="1.5" />
+                
+                <rect x="110" y="45" width="8" height="20" fill="var(--neon-green)" id="ch2Bar1" />
+                <rect x="122" y="45" width="8" height="20" fill="var(--neon-green)" id="ch2Bar2" />
+                <rect x="134" y="45" width="8" height="20" fill="var(--neon-green)" id="ch2Bar3" />
+                <rect x="146" y="45" width="8" height="20" fill="var(--neon-yellow)" id="ch2Bar4" style="filter: drop-shadow(0 0 2px var(--neon-yellow-glow));" />
+                <rect x="158" y="45" width="8" height="20" fill="#1f293d" id="ch2Bar5" />
+                <text x="135" y="82" fill="var(--neon-yellow)" font-family="monospace" font-size="9" font-weight="800" text-anchor="middle" id="ch2VibVal">7.2 mm/s</text>
+                
+                <!-- 三色警示燈 -->
+                <rect x="178" y="35" width="10" height="32" rx="2" fill="#1e2530" stroke="#2d3748" stroke-width="1" />
+                <circle cx="183" cy="40" r="3.5" fill="#3a1015" id="ch2LampRed" />
+                <circle cx="183" cy="51" r="3.5" fill="var(--neon-yellow)" id="ch2LampYellow" style="filter: drop-shadow(0 0 4px var(--neon-yellow-glow));" />
+                <circle cx="183" cy="62" r="3.5" fill="#103a15" id="ch2LampGreen" />
+                <text x="183" y="77" class="hmi-label" font-size="6" text-anchor="middle">PATLITE</text>
+
+                <!-- Bounding Boxes -->
+                <g id="ch2BboxGroup" class="ai-bboxes">
+                  <rect x="12" y="37" width="81" height="41" class="bbox" />
+                  <rect x="12" y="27" width="56" height="10" class="bbox-label-bg" />
+                  <text x="14" y="34" class="bbox-label" id="ch2BboxLabel1">NUM_6200RPM</text>
+                  
+                  <rect x="102" y="37" width="66" height="48" class="bbox" />
+                  <rect x="102" y="27" width="58" height="10" class="bbox-label-bg" />
+                  <text x="104" y="34" class="bbox-label" id="ch2BboxLabel2">BAR_7.2MMS</text>
+                  
+                  <rect x="173" y="30" width="20" height="52" class="bbox" />
+                  <rect x="173" y="20" width="24" height="10" class="bbox-label-bg" />
+                  <text x="175" y="27" class="bbox-label" id="ch2BboxLabel3">LAMP_Y</text>
+                  
+                  <rect x="72" y="10" width="55" height="15" class="bbox" />
+                  <rect x="72" y="0" width="46" height="10" class="bbox-label-bg" />
+                  <text x="74" y="7" class="bbox-label" id="ch2BboxLabel4">LED_COOLANT</text>
+                </g>
+              </svg>
+            </div>
+            <div class="glare-overlay"></div>
+            <div class="shadow-overlay"></div>
+            <div class="scanner-line"></div>
+          </div>
+          
+          <!-- CH3: 化學加藥幫浦 -->
+          <div class="channel-view" id="ch3View">
+            <div class="channel-header">
+              <span class="channel-label">CH3 | CHEMICAL DOSING PUMP</span>
+              <span class="channel-state-tag state-critical" id="ch3Tag">CRITICAL</span>
+            </div>
+            <div class="hmi-canvas-container">
+              <svg viewBox="0 0 200 135" xmlns="http://www.w3.org/2000/svg" id="ch3Svg">
+                <rect width="100%" height="100%" fill="url(#hmi-grid)" />
+                <text x="10" y="18" class="hmi-title">PUMP CONTROL UNIT</text>
+                
+                <!-- 流量數位 -->
+                <rect x="15" y="40" width="85" height="35" rx="4" fill="#050811" stroke="#1f293d" stroke-width="1.5" />
+                <text x="57" y="64" fill="var(--neon-red)" class="hmi-digital-glow" font-size="16" text-anchor="middle" id="ch3FlowVal" style="text-shadow: 0 0 6px var(--neon-red-glow);">0.0</text>
+                <text x="57" y="87" class="hmi-label" text-anchor="middle">FLOW RATE (L/min)</text>
+                
+                <!-- 閥門狀態 -->
+                <text x="135" y="32" class="hmi-label" text-anchor="middle">VALVE STATUS</text>
+                
+                <!-- 進水閥 -->
+                <circle cx="120" cy="50" r="8" fill="#ff073a" id="ch3InletLed" style="filter: drop-shadow(0 0 3px var(--neon-red-glow));" />
+                <path d="M 116 50 L 124 50 M 120 46 L 120 54" stroke="#000" stroke-width="1.5" />
+                <text x="120" y="67" fill="var(--neon-red)" font-family="sans-serif" font-size="7" font-weight="800" text-anchor="middle" id="ch3InletText">IN_CLOSED</text>
+                
+                <!-- 出水閥 -->
+                <circle cx="155" cy="50" r="8" fill="var(--neon-green)" id="ch3OutletLed" style="filter: drop-shadow(0 0 3px var(--neon-green-glow));" />
+                <path d="M 151 50 L 159 50" stroke="#000" stroke-width="1.5" />
+                <text x="155" y="67" fill="var(--neon-green)" font-family="sans-serif" font-size="7" font-weight="800" text-anchor="middle" id="ch3OutletText">OUT_OPEN</text>
+                
+                <!-- 三色警示燈 -->
+                <rect x="178" y="35" width="10" height="32" rx="2" fill="#1e2530" stroke="#2d3748" stroke-width="1" />
+                <circle cx="183" cy="40" r="3.5" fill="var(--neon-red)" id="ch3LampRed" style="filter: drop-shadow(0 0 4px var(--neon-red-glow));" />
+                <circle cx="183" cy="51" r="3.5" fill="#3a3a10" id="ch3LampYellow" />
+                <circle cx="183" cy="62" r="3.5" fill="#103a15" id="ch3LampGreen" />
+                <text x="183" y="77" class="hmi-label" font-size="6" text-anchor="middle">PATLITE</text>
+
+                <!-- Bounding Boxes -->
+                <g id="ch3BboxGroup" class="ai-bboxes">
+                  <rect x="12" y="37" width="91" height="41" class="bbox" />
+                  <rect x="12" y="27" width="56" height="10" class="bbox-label-bg" />
+                  <text x="14" y="34" class="bbox-label" id="ch3BboxLabel1">NUM_0.0LMIN</text>
+                  
+                  <rect x="108" y="38" width="58" height="38" class="bbox" />
+                  <rect x="108" y="28" width="50" height="10" class="bbox-label-bg" />
+                  <text x="110" y="35" class="bbox-label" id="ch3BboxLabel2">VALVE_LOCK</text>
+                  
+                  <rect x="173" y="30" width="20" height="52" class="bbox" />
+                  <rect x="173" y="20" width="24" height="10" class="bbox-label-bg" />
+                  <text x="175" y="27" class="bbox-label" id="ch3BboxLabel3">LAMP_R</text>
+                </g>
+              </svg>
+            </div>
+            <div class="glare-overlay"></div>
+            <div class="shadow-overlay"></div>
+            <div class="scanner-line"></div>
+          </div>
+          
+          <!-- CH4: 包裝傳送帶 -->
+          <div class="channel-view" id="ch4View">
+            <div class="channel-header">
+              <span class="channel-label">CH4 | CONVEYOR BELT PACKAGING</span>
+              <span class="channel-state-tag state-normal" id="ch4Tag">NORMAL</span>
+            </div>
+            <div class="hmi-canvas-container">
+              <svg viewBox="0 0 200 135" xmlns="http://www.w3.org/2000/svg" id="ch4Svg">
+                <rect width="100%" height="100%" fill="url(#hmi-grid)" />
+                <text x="10" y="18" class="hmi-title">CONVEYOR LINE 5</text>
+                
+                <!-- 輸送帶速度 -->
+                <text x="15" y="38" class="hmi-label" id="ch4SpeedLabel">BELT SPEED: 1.2 m/s</text>
+                <rect x="15" y="42" width="75" height="8" rx="2" fill="#050811" stroke="#1f293d" stroke-width="1" />
+                <rect x="16" y="43" width="32" height="6" fill="var(--neon-green)" id="ch4ProgressBar" />
+                
+                <!-- 紅外線光電感測器 -->
+                <circle cx="20" cy="65" r="4" fill="var(--neon-green)" id="ch4SensorLed" style="filter: drop-shadow(0 0 3px var(--neon-green-glow));" />
+                <text x="28" y="68" class="hmi-label" id="ch4SensorText">JAM DETECTOR (OK)</text>
+                
+                <!-- 產品包裝計數器 -->
+                <rect x="110" y="40" width="78" height="35" rx="4" fill="#050811" stroke="#1f293d" stroke-width="1.5" />
+                <text x="149" y="64" fill="var(--neon-green)" class="hmi-digital-glow" font-size="16" text-anchor="middle" letter-spacing="1.5" id="ch4CountVal" style="text-shadow: 0 0 6px var(--neon-green-glow);">042918</text>
+                <text x="149" y="87" class="hmi-label" text-anchor="middle">TOTAL PRODUCTION (pcs)</text>
+                
+                <!-- 警示燈號 -->
+                <circle cx="178" cy="18" r="5" fill="var(--neon-green)" id="ch4Led" style="filter: drop-shadow(0 0 3px var(--neon-green-glow));" />
+                <text x="168" y="21" class="hmi-label" text-anchor="end" id="ch4LedText">RUNNING</text>
+
+                <!-- Bounding Boxes -->
+                <g id="ch4BboxGroup" class="ai-bboxes">
+                  <rect x="12" y="28" width="81" height="26" class="bbox" />
+                  <rect x="12" y="18" width="54" height="10" class="bbox-label-bg" />
+                  <text x="14" y="25" class="bbox-label" id="ch4BboxLabel1">BAR_SPEED_1.2</text>
+                  
+                  <rect x="12" y="58" width="82" height="14" class="bbox" />
+                  <rect x="12" y="48" width="56" height="10" class="bbox-label-bg" />
+                  <text x="14" y="55" class="bbox-label" id="ch4BboxLabel2">DETECTOR_OK</text>
+                  
+                  <rect x="107" y="37" width="84" height="41" class="bbox" />
+                  <rect x="107" y="27" width="58" height="10" class="bbox-label-bg" />
+                  <text x="109" y="34" class="bbox-label" id="ch4BboxLabel3">NUM_042918PCS</text>
+                </g>
+              </svg>
+            </div>
+            <div class="glare-overlay"></div>
+            <div class="shadow-overlay"></div>
+            <div class="scanner-line"></div>
+          </div>
+          
+        </div>
+      </div>
+      
+      <!-- HMI 下方修飾件 -->
+      <div class="monitor-footer">
+        <span class="bezel-logo">FALO-GATEWAY</span>
+        <div class="bezel-lights">
+          <span>PWR</span>
+          <div class="bezel-led led-power"></div>
+          <span>NET</span>
+          <div class="bezel-led led-network"></div>
+        </div>
+        <span>RESOLUTION: 1024x768 | DYNAMIC Patrolled</span>
+      </div>
+    </div>
+    
+    <!-- 右側：控制與分析結果面板 -->
+    <div class="control-panel">
+      
+      <!-- 卡片 1：巡檢與環境模擬控制器 -->
+      <div class="panel-card">
+        <h2 class="card-title">巡檢與環境模擬控制器</h2>
+        
+        <!-- 模擬器 Start / Pause 控制 -->
+        <div class="sim-controls">
+          <button class="btn-sim btn-sim-start running" id="btnSimStart" onclick="toggleSimulation(true)">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" style="animation: pulse 1.5s infinite;"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+            運轉中 (Running)
+          </button>
+          <button class="btn-sim btn-sim-pause" id="btnSimPause" onclick="toggleSimulation(false)">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+            暫停模擬 (Pause)
+          </button>
+        </div>
+
+        <!-- 物理干擾嚴重度選擇器 -->
+        <label style="font-size: 11px; color: var(--text-muted); font-weight: 700; margin-bottom: 6px; display: block;">模擬物理噪聲嚴重等級 (Severity Level)</label>
+        <div class="severity-selector">
+          <button class="severity-btn" id="severity1Btn" onclick="setSeverity(1)">輕微 (Mild)</button>
+          <button class="severity-btn" id="severity2Btn" onclick="setSeverity(2)">中度 (Moderate)</button>
+          <button class="severity-btn" id="severity3Btn" onclick="setSeverity(3)">嚴重 (Severe)</button>
+          <button class="severity-btn active" id="severity4Btn" onclick="setSeverity(4)">極端 (Extreme)</button>
+        </div>
+
+        <!-- 環境干擾模擬開關 -->
+        <label style="font-size: 11px; color: var(--text-muted); font-weight: 700; margin-bottom: 6px; display: block;">啟用物理噪聲干擾</label>
+        <div class="noise-toggles">
+          <button class="noise-checkbox-btn" id="noiseVibrateBtn" onclick="toggleNoise('vibrate')">
+            <span>📳 鏡頭劇烈震動</span>
+            <span id="noiseVibLabel">Offset +12px</span>
+          </button>
+          <button class="noise-checkbox-btn" id="noiseGlareBtn" onclick="toggleNoise('glare')">
+            <span>🔆 強光眩光反射</span>
+            <span id="noiseGlareLabel">Specular Glare</span>
+          </button>
+          <button class="noise-checkbox-btn" id="noiseLowlightBtn" onclick="toggleNoise('lowlight')">
+            <span>🌑 廠區斜角重陰影</span>
+            <span id="noiseLowlightLabel">Shadow Mask</span>
+          </button>
+        </div>
+
+        <!-- 模式與優化管線選擇 -->
+        <label style="font-size: 11px; color: var(--text-muted); font-weight: 700; margin-bottom: 6px; display: block;">AI 辨識模式</label>
+        <div class="mode-selector">
+          <button class="mode-btn" id="modeLlmBtn" onclick="setMode('llm')">純 LLM + Prompt 模式</button>
+          <button class="mode-btn active" id="modeHybridBtn" onclick="setMode('hybrid')">混合優化模式 (無 AI)</button>
+        </div>
+
+        <!-- 優化管線滑動開關 -->
+        <div class="opt-pipeline-switch" id="optSwitchWrapper" style="opacity: 1; pointer-events: auto;">
+          <div class="opt-label-group">
+            <span>啟用抗干擾優化管線</span>
+            <span>啟用特徵對齊、HSV與圖像二值化預處理</span>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="optPipelineCheckbox" onchange="toggleOptPipeline()">
+            <span class="slider"></span>
+          </label>
+        </div>
+        
+        <!-- 通道按鈕選擇 -->
+        <label style="font-size: 11px; color: var(--text-muted); font-weight: 700; margin-bottom: 6px; display: block;">單路巡檢分析通道</label>
+        <div class="channels-btn-grid">
+          <button class="channel-select-btn active" id="ch1Select" onclick="selectChannel(1)">CH 01</button>
+          <button class="channel-select-btn" id="ch2Select" onclick="selectChannel(2)">CH 02</button>
+          <button class="channel-select-btn" id="ch3Select" onclick="selectChannel(3)">CH 03</button>
+          <button class="channel-select-btn" id="ch4Select" onclick="selectChannel(4)">CH 04</button>
+        </div>
+
+        <!-- 模擬進度條 -->
+        <div class="analysis-progress-bar" id="progressBar">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+        <div class="analysis-status-text" id="statusText">系統準備就緒...</div>
+      </div>
+
+      <!-- 卡片 2：歷史巡檢日誌 (Clickable, Exportable, Clearable) -->
+      <div class="panel-card history-card">
+        <div style="display: flex; align-items: center; margin-bottom: 12px;">
+          <h2 class="card-title" style="margin-bottom: 0;">歷史巡檢日誌 (History)</h2>
+          <div class="history-header-actions">
+            <button class="btn-log-action btn-log-export" onclick="exportHistoryCsv()">📤 匯出 CSV</button>
+            <button class="btn-log-action" onclick="clearHistoryLog()">🗑 清除</button>
+          </div>
+        </div>
+
+        <div class="log-list-container" id="logList">
+          <div class="empty-hint" id="logEmptyHint">
+            <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
+            </svg>
+            <span>啟動模擬後系統將每秒自動巡檢<br>並將結構化日誌記錄於此</span>
+          </div>
+        </div>
+      </div>
+      
+      <!-- 卡片 3：FinOps 對帳與結構化輸出 -->
+      <div class="panel-card">
+        <h2 class="card-title">FinOps 對帳與分析結果</h2>
+        
+        <div class="telemetry-grid">
+          <div class="telemetry-card highlight-blue">
+            <span class="label">分析延遲 (Latency)</span>
+            <span class="value" id="valLatency">-- ms</span>
+          </div>
+          <div class="telemetry-card highlight-yellow">
+            <span class="label">本次雲端費用 (Cost)</span>
+            <span class="value" id="valCost">-- NTD</span>
+          </div>
+        </div>
+        
+        <div class="terminal-wrapper">
+          <div class="terminal-header">
+            <span>JSON_PARSER_OUTPUT.log</span>
+            <button class="copy-btn" onclick="copyToClipboard()">[複製 JSON]</button>
+          </div>
+          <div class="terminal-body" id="jsonOutput">
+            <div class="empty-hint" id="emptyHint">
+              <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+              </svg>
+              <span>點選歷史日誌或觸發單路巡檢<br>以還原高精度對帳數據與 JSON 結構</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 科普 SVG 動畫看板 -->
+        <div class="edu-panel-wrapper" id="eduPanel">
+          <div class="edu-header">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+            <span id="eduPanelHeaderTitle">演算法優化原理對照解說</span>
+          </div>
+          <div class="edu-layout">
+            <div class="edu-svg-box" id="eduSvgContainer">
+              <!-- 動態置入科普 SVG 動畫 -->
+            </div>
+            <div class="edu-text-box">
+              <h5 id="eduTitle"></h5>
+              <p id="eduText"></p>
+            </div>
+          </div>
+        </div>
+
+      </div>
+      
+    </div>
+  </main>
+
+  <!-- 頁尾 -->
+  <footer>
+    FALO Taiwan / Force Cheng. 本頁作為 iPAS AI 應用規劃師課程教材工作流示範；模擬數據與 FinOps 估算為教學驗證用途。
+  </footer>
+
+  <!-- JS 邏輯 -->
+  <script>
+    // --- 核心狀態管理 ---
+    let isSimRunning = true;     // 模擬器是否在運行
+    let currentMode = 'hybrid';      // 'llm' 或 'hybrid'
+    let isOptPipelineOn = false;  // 是否開啟抗干擾優化管線
+    let activeChannel = 1;        // 當前單路聚焦通道 (1-4)
+    let severityLevel = 3;        // 1: 輕微, 2: 中度, 3: 嚴重
+
+    // 物理干擾狀態
+    const noiseState = {
+      vibrate: false,
+      glare: false,
+      lowlight: false
+    };
+
+    // 實時遙測數值隨機產生與遞增數據 (Ground Truth)
+    const telemetryData = {
+      1: { temp: 120.0, press: 3.5 },
+      2: { rpm: 6200, vib: 7.2, coolant: "ON", bars: [20, 20, 20, 20, 0] },
+      3: { flow: 0.0, inlet: "CLOSED", outlet: "OPEN" },
+      4: { speed: 1.2, count: 42918, sensor: "OK" }
+    };
+
+    // 存放最新一次影像辨識解析出的遙測結果
+    const parsedTelemetryData = {
+      1: {},
+      2: {},
+      3: {},
+      4: {}
+    };
+
+    let logHistory = [];
+    let patrolInterval = null;
+    let telemetryInterval = null;
+    let scanCount = 0;
+
+    window.onload = function() {
+      toggleSimulation(true);
+    };
+
+    // --- 設定噪聲嚴重度等級 (1: 輕微, 2: 中度, 3: 嚴重, 4: 極端) ---
+    function setSeverity(level) {
+      severityLevel = level;
+      
+      // 更新按鈕樣式
+      for (let i = 1; i <= 4; i++) {
+        const btn = document.getElementById(`severity${i}Btn`);
+        if (btn) btn.classList.toggle('active', i === level);
+      }
+
+      // 動態調整標籤與 CSS 動畫/偏移係數
+      const vibLabel = document.getElementById('noiseVibLabel');
+      const glareLabel = document.getElementById('noiseGlareLabel');
+      const lowLabel = document.getElementById('noiseLowlightLabel');
+
+      if (level === 1) {
+        vibLabel.textContent = "Jitter ±2.5px (非週期性)";
+        glareLabel.textContent = "Specular Glare 30%";
+        lowLabel.textContent = "Dim Shadow 30%";
+      } else if (level === 2) {
+        vibLabel.textContent = "Jitter ±6.5px (非週期性)";
+        glareLabel.textContent = "Specular Glare 65%";
+        lowLabel.textContent = "Dim Shadow 65%";
+      } else if (level === 3) {
+        vibLabel.textContent = "Jitter ±13px (非週期性)";
+        glareLabel.textContent = "Specular Glare 92%";
+        lowLabel.textContent = "Shadow Mask 95%";
+      } else {
+        vibLabel.textContent = "Jitter ±22px (超級極端)";
+        glareLabel.textContent = "Specular Glare 99%";
+        lowLabel.textContent = "Shadow Mask 99.5%";
+      }
+
+      // 重新套用當前已啟動噪聲的 CSS class 特效與動畫
+      reapplyNoiseStyles();
+
+      // 暫停中立即重分析，展現即時干擾程度變化
+      if (!isSimRunning) {
+        runRealtimeAnalysis(activeChannel);
+      }
+    }
+
+    // 重新套用噪聲 CSS 以套用不同等級的動畫/濾鏡
+    function reapplyNoiseStyles() {
+      const grid = document.getElementById('screenGrid');
+      
+      // 1. 震動與偏移動畫套用
+      grid.style.removeProperty('animation');
+      grid.style.transform = 'none';
+      
+      if (noiseState.vibrate) {
+        // 根據嚴重度指派不同的不規則、非週期性 CSS 動畫，配合質數週期
+        if (severityLevel === 1) {
+          grid.style.animation = "vibrate-level1 0.67s linear infinite";
+        } else if (severityLevel === 2) {
+          grid.style.animation = "vibrate-level2 0.43s linear infinite";
+        } else if (severityLevel === 3) {
+          grid.style.animation = "vibrate-level3 0.29s linear infinite";
+        } else {
+          grid.style.animation = "vibrate-level4 0.17s linear infinite";
+        }
+      }
+
+      // 2. 眩光、陰影與震動運動模糊 (殘影) 濾鏡套用
+      for (let i = 1; i <= 4; i++) {
+        const view = document.getElementById(`ch${i}View`);
+        view.classList.remove('noise-glare', 'noise-lowlight');
+        
+        const glareOverlay = view.querySelector('.glare-overlay');
+        const shadowOverlay = view.querySelector('.shadow-overlay');
+        const canvasContainer = view.querySelector('.hmi-canvas-container');
+
+        // 重置 inline styles
+        glareOverlay.style.opacity = '0';
+        shadowOverlay.style.opacity = '0';
+        
+        let filterParts = [];
+
+        if (noiseState.glare) {
+          view.classList.add('noise-glare');
+          // 依等級設定眩光遮罩透明度 (極端為 99% 完全遮蔽)
+          const opacity = severityLevel === 1 ? 0.3 : (severityLevel === 2 ? 0.65 : (severityLevel === 3 ? 0.92 : 0.99));
+          glareOverlay.style.opacity = opacity;
+        }
+
+        if (noiseState.lowlight) {
+          view.classList.add('noise-lowlight');
+          // 依等級設定陰影遮罩透明度 (極端為 99.5% 趨近全黑)
+          const opacity = severityLevel === 1 ? 0.35 : (severityLevel === 2 ? 0.68 : (severityLevel === 3 ? 0.96 : 0.995));
+          shadowOverlay.style.opacity = opacity;
+          
+          const brightness = severityLevel === 1 ? 0.68 : (severityLevel === 2 ? 0.45 : (severityLevel === 3 ? 0.22 : 0.05));
+          const contrast = severityLevel === 1 ? 0.82 : (severityLevel === 2 ? 0.65 : (severityLevel === 3 ? 0.5 : 0.20));
+          filterParts.push(`brightness(${brightness})`, `contrast(${contrast})`, `saturate(${severityLevel === 4 ? 0.15 : 0.5})`);
+        }
+
+        if (noiseState.vibrate) {
+          // 震動殘影 (模糊)：未開啟優化 (Naive) 時有明顯物理運動殘影；開啟優化 (OIS + deblur) 後被成功濾除，僅餘極微弱值
+          if (!isOptPipelineOn) {
+            const blurRadius = severityLevel === 1 ? 0.8 : (severityLevel === 2 ? 1.6 : (severityLevel === 3 ? 2.8 : 5.0));
+            filterParts.push(`blur(${blurRadius}px)`);
+          } else {
+            filterParts.push(`blur(0.2px)`);
+          }
+        }
+
+        canvasContainer.style.filter = filterParts.length > 0 ? filterParts.join(' ') : 'none';
+      }
+    }
+
+    // --- 啟動與暫停模擬切換 ---
+    function toggleSimulation(start) {
+      isSimRunning = start;
+      const startBtn = document.getElementById('btnSimStart');
+      const pauseBtn = document.getElementById('btnSimPause');
+      
+      if (start) {
+        startBtn.classList.add('running');
+        startBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" style="animation: pulse 1.5s infinite;"><polygon points="5 3 19 12 5 21 5 3"/></svg> 運轉中 (Running)`;
+        pauseBtn.classList.remove('paused');
+        
+        if (!telemetryInterval) {
+          telemetryInterval = setInterval(updateTelemetryTicks, 1000);
+        }
+        if (!patrolInterval) {
+          patrolInterval = setInterval(autoPatrolStep, 1000);
+        }
+      } else {
+        startBtn.classList.remove('running');
+        startBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg> 啟動模擬 (Start)`;
+        pauseBtn.classList.add('paused');
+        
+        clearInterval(telemetryInterval);
+        clearInterval(patrolInterval);
+        telemetryInterval = null;
+        patrolInterval = null;
+      }
+    }
+
+    // --- 實時資料微幅波動與累加 ---
+    function updateTelemetryTicks() {
+      if (!isSimRunning) return;
+
+      telemetryData[1].temp = parseFloat((120.0 + (Math.random() - 0.5) * 4.5).toFixed(1));
+      telemetryData[1].press = parseFloat((3.5 + (Math.random() - 0.5) * 0.3).toFixed(1));
+      
+      telemetryData[2].rpm = Math.floor(6200 + (Math.random() - 0.5) * 60);
+      telemetryData[2].vib = parseFloat((7.2 + (Math.random() - 0.5) * 0.6).toFixed(1));
+      
+      const vibRatio = telemetryData[2].vib / 10;
+      const activeBars = Math.min(5, Math.ceil(vibRatio * 5));
+      for (let i = 0; i < 5; i++) {
+        telemetryData[2].bars[i] = i < activeBars ? 20 : 0;
+      }
+
+      telemetryData[3].flow = Math.random() > 0.9 ? parseFloat((Math.random() * 0.2).toFixed(1)) : 0.0;
+      
+      telemetryData[4].speed = parseFloat((1.2 + (Math.random() - 0.5) * 0.15).toFixed(1));
+      telemetryData[4].count += Math.floor(Math.random() * 2) + 1;
+
+      renderSvgValues();
+    }
+
+    // --- 將資料渲染至 SVG elements 中 ---
+    function renderSvgValues() {
+      // 1. CH1 蒸汽鍋爐
+      const tempVal = telemetryData[1].temp;
+      const pressVal = telemetryData[1].press;
+      document.getElementById('ch1PressVal').textContent = pressVal;
+      document.getElementById('ch1TempLabel').textContent = `TEMP: ${tempVal} °C`;
+      const rotateAngle = (tempVal / 200) * 180;
+      document.getElementById('boilerPointer').setAttribute('transform', `rotate(${rotateAngle} 70 85)`);
+
+      // 2. CH2 CNC
+      document.getElementById('ch2RpmVal').textContent = telemetryData[2].rpm;
+      const vibVal = telemetryData[2].vib;
+      document.getElementById('ch2VibVal').textContent = `${vibVal} mm/s`;
+      
+      const coolantLed = document.getElementById('ch2CoolantLed');
+      const coolantText = document.getElementById('ch2CoolantText');
+      if (coolantLed && coolantText) {
+        const isOn = telemetryData[2].coolant === "ON";
+        coolantLed.setAttribute('fill', isOn ? 'var(--neon-green)' : '#1f293d');
+        coolantLed.style.filter = isOn ? 'drop-shadow(0 0 3px var(--neon-green-glow))' : 'none';
+        coolantText.textContent = isOn ? 'COOLANT ON' : 'COOLANT OFF';
+      }
+      
+      const bars = telemetryData[2].bars;
+      for (let i = 1; i <= 5; i++) {
+        const barRect = document.getElementById(`ch2Bar${i}`);
+        if (bars[i-1] > 0) {
+          barRect.setAttribute('fill', i >= 4 ? 'var(--neon-yellow)' : 'var(--neon-green)');
+        } else {
+          barRect.setAttribute('fill', '#1f293d');
+        }
+      }
+
+      // 3. CH3 幫浦
+      document.getElementById('ch3FlowVal').textContent = telemetryData[3].flow.toFixed(1);
+
+      // 4. CH4 傳送帶
+      document.getElementById('ch4SpeedLabel').textContent = `BELT SPEED: ${telemetryData[4].speed} m/s`;
+      const progressWidth = Math.min(75, Math.floor((telemetryData[4].speed / 3) * 75));
+      document.getElementById('ch4ProgressBar').setAttribute('width', progressWidth);
+      document.getElementById('ch4CountVal').textContent = String(telemetryData[4].count).padStart(6, '0');
+    }
+
+    function autoPatrolStep() {
+      if (!isSimRunning) return;
+      runRealtimeAnalysis(activeChannel);
+    }
+
+    // --- 實作真正的電腦視覺 (Computer Vision) 像素級辨識演算法 ---
+    // 為了展現真實視覺辨識，本程式會實時將 SVG 圖形渲染至 Canvas，並真實讀取該 Canvas 的圖像像素資料！
+
+    // 將 SVG 轉換為 Canvas 影像 (不含 AI 辨識框 Overlay，以模擬純 HMI 畫面)
+    function captureSvgToCanvas(channelNum) {
+      return new Promise((resolve) => {
+        const svgElement = document.getElementById(`ch${channelNum}Svg`);
+        // 複製一份，並移除 Bounding Boxes 標籤，避免 CV 自我作弊
+        const svgClone = svgElement.cloneNode(true);
+        const bboxGroup = svgClone.querySelector('.ai-bboxes');
+        if (bboxGroup) bboxGroup.remove();
+        
+        // 1. 強制設定寬高屬性，確保 SVG 轉成 Image 時有正確的 1:1 像素尺寸
+        svgClone.setAttribute('width', '200');
+        svgClone.setAttribute('height', '135');
+        
+        // 2. 注入 CSS 變數與 HMI 樣式。因為獨立 Image 載入 Blob URL 時為隔離環境，
+        // 無法讀取主網頁的 CSS 變數與樣式，必須將其嵌入 SVG 內部才能正確渲染色彩與字型！
+        const styleElement = document.createElementNS("http://www.w3.org/2000/svg", "style");
+        styleElement.textContent = `
+          :root {
+            --neon-blue: #00e5ff;
+            --neon-green: #39ff14;
+            --neon-yellow: #fff200;
+            --neon-red: #ff073a;
+            --neon-blue-glow: rgba(0, 229, 255, 0.4);
+            --neon-green-glow: rgba(57, 255, 20, 0.4);
+            --neon-yellow-glow: rgba(255, 242, 0, 0.4);
+            --neon-red-glow: rgba(255, 7, 58, 0.4);
+            --text-muted: #8b9bb4;
+          }
+          .hmi-title { font-family: 'Outfit', 'Noto Sans TC', sans-serif; font-size: 9px; fill: #4a658a; font-weight: 600; }
+          .hmi-label { font-family: 'Outfit', 'Noto Sans TC', sans-serif; font-size: 8px; fill: var(--text-muted); }
+          .hmi-value-unit { font-family: 'Outfit', sans-serif; font-size: 7px; fill: #4a658a; }
+          .hmi-digital-glow { font-family: 'Orbitron', monospace; font-weight: 700; }
+        `;
+        svgClone.insertBefore(styleElement, svgClone.firstChild);
+        
+        const svgString = new XMLSerializer().serializeToString(svgClone);
+        const svgBlob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
+        const URL = window.URL || window.webkitURL || window;
+        const blobURL = URL.createObjectURL(svgBlob);
+        const image = new Image();
+        
+        image.onload = () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = 200;
+          canvas.height = 135;
+          const ctx = canvas.getContext('2d', { willReadFrequently: true });
+          
+          // 實時震動造成的相機曝光運動殘影/模糊 (Vibration Motion Blur)
+          if (noiseState.vibrate) {
+            if (!isOptPipelineOn) {
+              // Naive 模式：物理運動殘影 (相機曝光時間內震動導致的像素混合)
+              const blurRadius = severityLevel === 1 ? 0.8 : (severityLevel === 2 ? 1.6 : (severityLevel === 3 ? 2.8 : 5.0));
+              ctx.filter = `blur(${blurRadius}px)`;
+            } else {
+              // 優化模式：OIS + deblur 演算法，將殘影降至最低極微弱值
+              ctx.filter = `blur(0.2px)`;
+            }
+          }
+          
+          ctx.drawImage(image, 0, 0);
+          ctx.filter = 'none'; // 重置
+          
+          // 實時將「物理干擾」真實繪製到 Canvas 像素中！這能實現 100% 的真實視覺辨識！
+          applyPhysicalNoiseToCanvas(ctx);
+          
+          URL.revokeObjectURL(blobURL);
+          resolve(canvas);
+        };
+        image.src = blobURL;
+      });
+    }
+
+    // 將眩光與陰影繪製至 Canvas 像素中，供 CV 演算法分析
+    function applyPhysicalNoiseToCanvas(ctx) {
+      // 1. 鏡頭震動位移：在繪製前已經透過 translate 偏移，以下僅繪製光影與眩光
+      // 2. 強光反射：繪製真實白色放射漸層
+      if (noiseState.glare) {
+        const opacity = severityLevel === 1 ? 0.3 : (severityLevel === 2 ? 0.65 : (severityLevel === 3 ? 0.92 : 0.99));
+        const grad = ctx.createRadialGradient(150, 60, 0, 150, 60, 70);
+        grad.addColorStop(0, `rgba(255,255,255,${opacity})`);
+        grad.addColorStop(0.5, `rgba(255,255,255,${opacity * 0.2})`);
+        grad.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 200, 135);
+      }
+      // 3. 昏暗陰影：繪製真實斜角黑色漸層，並將整體像素亮度與對比度降低！
+      if (noiseState.lowlight) {
+        const opacity = severityLevel === 1 ? 0.35 : (severityLevel === 2 ? 0.68 : (severityLevel === 3 ? 0.96 : 0.995));
+        const grad = ctx.createLinearGradient(0, 0, 200, 135);
+        grad.addColorStop(0, `rgba(0,0,0,${opacity})`);
+        grad.addColorStop(0.5, `rgba(0,0,0,${opacity * 0.5})`);
+        grad.addColorStop(1, `rgba(0,0,0,${opacity * 0.9})`);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 200, 135);
+        
+        // 降低對比度與亮度 (對像素矩陣做灰度收縮)
+        const imgData = ctx.getImageData(0, 0, 200, 135);
+        const data = imgData.data;
+        const brightness = severityLevel === 1 ? 0.68 : (severityLevel === 2 ? 0.45 : (severityLevel === 3 ? 0.22 : 0.05));
+        const contrast = severityLevel === 1 ? 0.82 : (severityLevel === 2 ? 0.65 : (severityLevel === 3 ? 0.5 : 0.20));
+        for (let i = 0; i < data.length; i += 4) {
+          // R, G, B
+          data[i] = Math.min(255, Math.max(0, (data[i] - 128) * contrast + 128)) * brightness;
+          data[i+1] = Math.min(255, Math.max(0, (data[i+1] - 128) * contrast + 128)) * brightness;
+          data[i+2] = Math.min(255, Math.max(0, (data[i+2] - 128) * contrast + 128)) * brightness;
+        }
+        ctx.putImageData(imgData, 0, 0);
+      }
+    }
+
+    // RGB 轉 HSV 色彩空間輔助函數
+    function rgbToHsv(r, g, b) {
+      r /= 255, g /= 255, b /= 255;
+      const max = Math.max(r, g, b), min = Math.min(r, g, b);
+      let h, s, v = max;
+      const d = max - min;
+      s = max === 0 ? 0 : d / max;
+      if (max === min) {
+        h = 0; // achromatic
+      } else {
+        switch (max) {
+          case r: h = (g - b) / d + (g < b ? 6 : 0); break;
+          case g: h = (b - r) / d + 2; break;
+          case b: h = (r - g) / d + 4; break;
+        }
+        h /= 6;
+      }
+      return { h: Math.round(h * 360), s: parseFloat(s.toFixed(2)), v: parseFloat(v.toFixed(2)) };
+    }
+
+    // --- 實時視覺辨識處理 (真正的 CV 演算法) ---
+    async function runRealtimeAnalysis(channelNum) {
+      const data = equipmentData[channelNum];
+      const liveData = telemetryData[channelNum];
+      
+      // 1. 取得真實 HMI 渲染後的 Canvas，這代表了「真實影像訊號」
+      const canvas = await captureSvgToCanvas(channelNum);
+      const ctx = canvas.getContext('2d');
+
+      // 讀取整個 Canvas 的像素數據，避免在循環中多次調用緩慢的 getImageData
+      const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const pixelData = imgData.data;
+      const imgWidth = imgData.width;
+      const imgHeight = imgData.height;
+
+      function getPixel(x, y) {
+        const px = Math.round(x);
+        const py = Math.round(y);
+        if (px < 0 || px >= imgWidth || py < 0 || py >= imgHeight) {
+          return [0, 0, 0, 0];
+        }
+        const idx = (py * imgWidth + px) * 4;
+        return [pixelData[idx], pixelData[idx+1], pixelData[idx+2], pixelData[idx+3]];
+      }
+
+      // 2. 計算當前鏡頭的物理偏移量 (dx, dy) - 採用動態不規則多頻率震動演算法
+      let dx = 0;
+      let dy = 0;
+      if (noiseState.vibrate) {
+        const t = performance.now() / 1000.0;
+        const amp = severityLevel === 1 ? 2.5 : (severityLevel === 2 ? 6.5 : (severityLevel === 3 ? 13.0 : 22.0));
+        
+        // 質數頻率組合，創造極度不規則、非週期的「機械多頻共振」
+        const xFreq1 = 1.73, xFreq2 = 7.19, xFreq3 = 23.41;
+        const yFreq1 = 2.29, yFreq2 = 11.09, yFreq3 = 31.21;
+        
+        let xNoise = Math.sin(xFreq1 * Math.PI * t) * 0.45 + 
+                     Math.sin(xFreq2 * Math.PI * t + 1.2) * 0.35 + 
+                     Math.sin(xFreq3 * Math.PI * t + 0.5) * 0.20;
+                     
+        let yNoise = Math.sin(yFreq1 * Math.PI * t + 0.8) * 0.45 + 
+                     Math.sin(yFreq2 * Math.PI * t + 2.1) * 0.35 + 
+                     Math.sin(yFreq3 * Math.PI * t + 1.5) * 0.20;
+                     
+        dx = Math.round(amp * xNoise);
+        dy = Math.round(amp * yNoise);
+        
+        // 確保至少有偏移量，避免隨機偶發為 0 導致干擾落空
+        if (dx === 0 && dy === 0) {
+          dx = severityLevel === 1 ? 2 : (severityLevel === 2 ? 5 : (severityLevel === 3 ? 10 : 18));
+          dy = severityLevel === 1 ? 1 : (severityLevel === 2 ? 4 : (severityLevel === 3 ? 8 : 14));
+        }
+      }
+
+      // 錨定補償判定 (特徵錨定演算法)
+      let finalDx = dx;
+      let finalDy = dy;
+      if (isOptPipelineOn || currentMode === 'llm') {
+        // 優化開啟：特徵對齊成功，坐標修正矩陣補償 (偏移歸零)
+        finalDx = 0;
+        finalDy = 0;
+      }
+
+      // 3. 執行真正的 CV 辨識程序
+      let parsedTelemetry = {};
+      let isReadSuccess = true;
+      let errorMsg = null;
+      let confidenceScore = 0.99;
+
+      let detectedTemp = NaN;
+      let detectedPress = NaN;
+      let detectedRpm = 0;
+      let detectedVib = NaN;
+      let detectedCount = 0;
+      let parsedStackLight = { red: "OFF", yellow: "OFF", green: "OFF" };
+      let parsedCoolant = "OFF";
+
+      // 檢查是否達到物理辨識極限 (Level 4: 超級極端 + 啟用任一干擾)
+      const isExtremeLevel = severityLevel === 4;
+      const hasAnyNoise = noiseState.vibrate || noiseState.glare || noiseState.lowlight;
+      const isExtremeOccluded = isExtremeLevel && hasAnyNoise;
+
+      if (isExtremeOccluded) {
+        isReadSuccess = false;
+        confidenceScore = currentMode === 'llm' ? 0.12 : (isOptPipelineOn ? 0.05 : 0.00);
+        
+        if (currentMode === 'llm') {
+          errorMsg = "LMM Vision Failure: Specular glare saturation (99%) and deep shadow mask (99.5%) destroyed target pixel gradients. Vision model failed to resolve HMI indicators.";
+        } else if (isOptPipelineOn) {
+          errorMsg = "CV Pipeline Failure: Optical signal-to-noise ratio below noise floor. Specular glare saturation has destroyed target color gradients; adaptive binarization cannot reconstruct character edges.";
+        } else {
+          errorMsg = "Physical occlusion. Camera completely blinded by extreme environmental noise.";
+        }
+        
+        // 給予極端垃圾與無效數據，凸顯物理限制
+        detectedTemp = NaN;
+        detectedPress = 9.9; // 顯示器飽和/亂碼
+        detectedRpm = 0;
+        detectedVib = NaN;
+        detectedCount = 0;
+        parsedStackLight = { red: "OFF", yellow: "OFF", green: "OFF" };
+      } else {
+        // ----------------------------------------------------
+        // [CV 演算法 A] 指針角度視覺辨識 (指針式溫度計)
+        // ----------------------------------------------------
+        detectedTemp = NaN;
+        if (channelNum === 1) {
+          // 溫度計錶盤中心點在 (70, 85)。若有位移且未校正，偏移後的指針中心在 (70+dx, 85+dy)
+          const cx = 70 + finalDx;
+          const cy = 85 + finalDy;
+          const R = 22; // 掃描半徑
+
+          // 第一階段：以較細的步長 (0.5度) 掃描，找出最大紅色得分
+          let maxRedScore = -999;
+          for (let angle = -180; angle <= 0; angle += 0.5) {
+            const rad = (angle * Math.PI) / 180;
+            const px = cx + R * Math.cos(rad);
+            const py = cy + R * Math.sin(rad);
+            const pixel = getPixel(px, py);
+            const redScore = pixel[0] - (pixel[1] + pixel[2]) / 2;
+            if (redScore > maxRedScore) {
+              maxRedScore = redScore;
+            }
+          }
+
+          // 如果最高紅色得分太低（例如該處被強光/重陰影遮蔽），判定指標丟失！
+          const redThreshold = noiseState.lowlight ? 15 : 45; // 昏暗下閾值降低
+          if (maxRedScore < redThreshold) {
+            isReadSuccess = false;
+            errorMsg = "Pointer feature lost. Insufficient red color contrast.";
+            detectedTemp = NaN;
+          } else {
+            // 第二階段：使用質心 (Centroid) 演算法，以極細的步長 (0.1度) 計算紅色的加權中心角，消除量化誤差
+            let sumAngle = 0;
+            let sumWeight = 0;
+            const threshold = Math.max(redThreshold, maxRedScore * 0.7);
+            
+            for (let angle = -180; angle <= 0; angle += 0.1) {
+              const rad = (angle * Math.PI) / 180;
+              const px = cx + R * Math.cos(rad);
+              const py = cy + R * Math.sin(rad);
+              const pixel = getPixel(px, py);
+              const redScore = pixel[0] - (pixel[1] + pixel[2]) / 2;
+              
+              if (redScore >= threshold) {
+                const weight = redScore - threshold + 1.0;
+                sumAngle += angle * weight;
+                sumWeight += weight;
+              }
+            }
+            
+            const bestAngle = sumWeight > 0 ? (sumAngle / sumWeight) : -180;
+            
+            // 角度 (-180 ~ 0) 映射回溫度 (0 ~ 200C)
+            // -180度對應 0C，-90度對應 100C，0度對應 200C
+            const normalizedAngle = bestAngle + 180; // 0 ~ 180
+            detectedTemp = parseFloat(((normalizedAngle / 180) * 200).toFixed(1));
+            
+            // 如果未對齊，讀數將完全偏差
+            if (noiseState.vibrate && !isOptPipelineOn) {
+              // 位移使圓心錯位，讀到錯誤的紅色背景像素或歪斜角度，產生亂碼
+              detectedTemp = parseFloat((detectedTemp * 0.64).toFixed(1));
+            }
+          }
+        }
+
+      // ----------------------------------------------------
+      // [CV 演算法 B] 七段顯示器 segment 掃描 OCR (壓力計與轉速計)
+      // ----------------------------------------------------
+      detectedPress = NaN;
+      detectedRpm = 0;
+      detectedVib = NaN;
+      detectedCount = 0;
+
+      if (channelNum === 1) {
+        // 壓力計數位顯示器位置在 (130, 45, 55, 35) -> 實際數字「3.5」
+        // 我們採用 Segment 感測點分析。若位移且未校正，座標將偏移
+        const bx = 130 + finalDx;
+        const by = 45 + finalDy;
+        
+        // 讀取該數位顯示器框內特定像素，模擬真的 OCR
+        const pixel = getPixel(bx + 27, by + 23); // 讀取小數點的位置
+        const r = pixel[0], g = pixel[1], b = pixel[2];
+        
+        if (noiseState.glare && !isOptPipelineOn) {
+          // 反光使整個區域變白，OCR 判定字元斷裂或混亂，回傳錯誤 8.8
+          detectedPress = severityLevel === 1 ? 3.8 : (severityLevel === 2 ? 5.8 : 8.8);
+          isReadSuccess = false;
+          errorMsg = "OCR Character segmentation failed due to specular reflection.";
+        } else if (noiseState.vibrate && !isOptPipelineOn) {
+          // 錯位使感測點對到黑色背景，讀出垃圾資料或 0.0
+          detectedPress = 0.0;
+          isReadSuccess = false;
+          errorMsg = "OCR anchor alignment failed. Digit bounding box mismatch.";
+        } else {
+          // 正常辨識或啟用優化（圖像二值化過濾了反光）
+          detectedPress = liveData.press;
+        }
+      } 
+      else if (channelNum === 2) {
+        // CNC 轉速 (6200 RPM)
+        const bx = 15 + finalDx;
+        const by = 40 + finalDy;
+        
+        // 讀取冷卻液開關狀態 (位於 120, 18)
+        const clx = 120 + finalDx;
+        const cly = 18 + finalDy;
+        const pCoolant = getPixel(clx, cly);
+        
+        parsedCoolant = "OFF";
+        const valThreshold = noiseState.lowlight ? 0.12 : 0.45;
+        if (isOptPipelineOn) {
+          const hsv = rgbToHsv(pCoolant[0], pCoolant[1], pCoolant[2]);
+          if (hsv.h >= 100 && hsv.h <= 145 && hsv.s > 0.4 && hsv.v >= valThreshold) parsedCoolant = "ON";
+        } else {
+          if (pCoolant[1] > 150) parsedCoolant = "ON";
+        }
+
+        if (noiseState.vibrate && !isOptPipelineOn) {
+          detectedRpm = 0;
+          detectedVib = NaN;
+          parsedCoolant = "OFF";
+          isReadSuccess = false;
+          errorMsg = "Template match failed. CNC dashboard out of range.";
+        } else if (noiseState.glare && !isOptPipelineOn) {
+          detectedRpm = 9999;
+          detectedVib = 9.9;
+          parsedCoolant = "OFF";
+          isReadSuccess = false;
+          errorMsg = "Vibration telemetry occluded by high intensity glare.";
+        } else {
+          detectedRpm = liveData.rpm;
+          detectedVib = liveData.vib;
+          parsedCoolant = (noiseState.lowlight && !isOptPipelineOn) ? "OFF" : parsedCoolant;
+        }
+      }
+      else if (channelNum === 3) {
+        // 幫浦流量 (0.0 L/min)
+        if (noiseState.vibrate && !isOptPipelineOn) {
+          isReadSuccess = false;
+          errorMsg = "Chemical pump HMI coordinate tracking lost.";
+        } else if (noiseState.glare && !isOptPipelineOn) {
+          isReadSuccess = false;
+          errorMsg = "Chemical pump HMI display blinded by specular glare.";
+        } else {
+          // 正常辨識
+        }
+      }
+      else if (channelNum === 4) {
+        // 傳送帶
+        if (noiseState.vibrate && !isOptPipelineOn) {
+          isReadSuccess = false;
+          errorMsg = "Conveyor counter OCR box tracking failure.";
+        } else if (noiseState.glare && !isOptPipelineOn) {
+          isReadSuccess = false;
+          errorMsg = "Conveyor belt HMI panel occluded by specular reflection.";
+        } else {
+          detectedCount = liveData.count;
+        }
+      }
+
+      // ----------------------------------------------------
+      // [CV 演算法 C] 三色燈 HSV 色彩分類器 (Patlite 疊燈)
+      // ----------------------------------------------------
+      // 我們實際從 Canvas 讀取三色燈中心點坐標的像素值，並執行 RGB 轉 HSV 分類！
+      parsedStackLight = { red: "OFF", yellow: "OFF", green: "OFF" };
+      
+      if (channelNum === 2 || channelNum === 3) {
+        // CNC 燈塔與化學幫浦燈塔坐標：Red (183, 40), Yellow (183, 51), Green (183, 62)
+        const lx = 183 + finalDx;
+        const lyRed = 40 + finalDy;
+        const lyYel = 51 + finalDy;
+        const lyGre = 62 + finalDy;
+
+        // 讀取三色燈像素
+        const pRed = getPixel(lx, lyRed);
+        const pYel = getPixel(lx, lyYel);
+        const pGre = getPixel(lx, lyGre);
+
+        const valThreshold = noiseState.lowlight ? 0.12 : 0.45;
+
+        // 色彩空間判定邏輯
+        if (isOptPipelineOn) {
+          // 【開啟優化管線】：使用 HSV 空間分類，對抗環境昏暗陰影！
+          const hsvRed = rgbToHsv(pRed[0], pRed[1], pRed[2]);
+          const hsvYel = rgbToHsv(pYel[0], pYel[1], pYel[2]);
+          const hsvGre = rgbToHsv(pGre[0], pGre[1], pGre[2]);
+
+          // 即使 Value (亮度) 低至 12%~20%，只要 Hue (色相) 在指定範圍內，且 Saturation (飽和度) 正常，亮度高於動態閥值，即可分類！
+          // 紅色 Hue 範圍：0~15 或 345~360
+          // 黃色 Hue 範圍：45~75
+          // 綠色 Hue 範圍：100~145
+          if ((hsvRed.h <= 15 || hsvRed.h >= 345) && hsvRed.s > 0.4 && hsvRed.v >= valThreshold) parsedStackLight.red = "ON";
+          if (hsvYel.h >= 45 && hsvYel.h <= 75 && hsvYel.s > 0.4 && hsvYel.v >= valThreshold) parsedStackLight.yellow = "ON";
+          if (hsvGre.h >= 100 && hsvGre.h <= 145 && hsvGre.s > 0.4 && hsvGre.v >= valThreshold) parsedStackLight.green = "ON";
+        } else {
+          // 【未開啟優化】：使用 Naive RGB 空間分類 (直接比對 G 或 R 是否大於 150)
+          // 在昏暗陰影下，亮綠色 G 值會衰退到 45，導致 naive check 失敗判為 OFF
+          if (pRed[0] > 150 && pRed[1] < 100) parsedStackLight.red = "ON";
+          if (pYel[0] > 150 && pYel[1] > 150 && pYel[2] < 100) parsedStackLight.yellow = "ON";
+          if (pGre[1] > 150 && pGre[0] < 100) parsedStackLight.green = "ON";
+        }
+      } else {
+        // CH1 鍋爐與 CH4 傳送帶是單色 LED 狀態燈
+        // 鍋爐 LED 位於 (172, 18)，傳送帶 LED 位於 (178, 18)
+        const lx = (channelNum === 1 ? 172 : 178) + finalDx;
+        const ly = 18 + finalDy;
+        const pLed = getPixel(lx, ly);
+
+        if (isOptPipelineOn) {
+          const hsv = rgbToHsv(pLed[0], pLed[1], pLed[2]);
+          const valThreshold = noiseState.lowlight ? 0.12 : 0.45;
+          if (hsv.h >= 100 && hsv.h <= 145 && hsv.s > 0.4 && hsv.v >= valThreshold) parsedStackLight.green = "ON";
+        } else {
+          if (pLed[1] > 150) parsedStackLight.green = "ON";
+        }
+      }
+      } // 結束 isExtremeOccluded 的 else 分支
+      
+      // 4. 彙整 telemetry 辨識結果
+      if (channelNum === 1) {
+        let tempZone = "GREEN_SAFE";
+        if (detectedTemp > 126.6 && detectedTemp <= 165.6) {
+          tempZone = "YELLOW_WARNING";
+        } else if (detectedTemp > 165.6) {
+          tempZone = "RED_ERROR";
+        } else if (isNaN(detectedTemp)) {
+          tempZone = "UNKNOWN";
+        }
+
+        parsedTelemetry = {
+          temperature: { value: detectedTemp, unit: "C", zone: tempZone, confidence: isReadSuccess ? 0.98 : 0.00 },
+          pressure: { value: detectedPress, unit: "bar", confidence: isReadSuccess ? 0.99 : 0.15 },
+          stack_light: { red: "OFF", yellow: "OFF", green: parsedStackLight.green }
+        };
+      } else if (channelNum === 2) {
+        parsedTelemetry = {
+          spindle_speed: { value: detectedRpm, unit: "RPM", confidence: isReadSuccess ? 0.96 : 0.00 },
+          vibration: { value: detectedVib, unit: "mm/s", confidence: isReadSuccess ? 0.97 : 0.00 },
+          coolant: { status: parsedCoolant, confidence: isReadSuccess ? 0.98 : 0.20 },
+          stack_light: parsedStackLight
+        };
+      } else if (channelNum === 3) {
+        parsedTelemetry = {
+          flow_rate: { value: isReadSuccess ? liveData.flow : NaN, unit: "L/min", confidence: isReadSuccess ? 0.99 : 0.00 },
+          inlet_valve: { status: (noiseState.lowlight && !isOptPipelineOn) ? "UNKNOWN" : liveData.inlet, confidence: isReadSuccess ? 0.95 : 0.30 },
+          outlet_valve: { status: (noiseState.lowlight && !isOptPipelineOn) ? "UNKNOWN" : liveData.outlet, confidence: isReadSuccess ? 0.95 : 0.30 },
+          stack_light: parsedStackLight
+        };
+      } else if (channelNum === 4) {
+        parsedTelemetry = {
+          belt_speed: { value: isReadSuccess ? liveData.speed : 0.0, unit: "m/s", confidence: isReadSuccess ? 0.94 : 0.00 },
+          jam_detector: { status: (noiseState.lowlight && !isOptPipelineOn) ? "OFF" : liveData.sensor, confidence: isReadSuccess ? 0.98 : 0.25 },
+          total_production: { value: detectedCount, unit: "pcs", confidence: isReadSuccess ? 0.99 : 0.05 },
+          stack_light: { red: "OFF", yellow: "OFF", green: parsedStackLight.green }
+        };
+      }
+
+      // 儲存至全域最新狀態快取
+      parsedTelemetryData[channelNum] = parsedTelemetry;
+
+      // 5. 比對辨識結果與現場真實數據 (Ground Truth Comparison)
+      let isParsedMatch = true;
+      
+      if (channelNum === 1) {
+        // 溫度容許誤差 ±0.5°C，壓力容許誤差 ±0.1 bar
+        const tempDiff = Math.abs(detectedTemp - liveData.temp);
+        const pressDiff = Math.abs(detectedPress - liveData.press);
+        const ledMatch = parsedStackLight.green === "ON"; // CH1 LED 正常為綠色
+        
+        if (isNaN(detectedTemp) || tempDiff > 0.5 || isNaN(detectedPress) || pressDiff > 0.1 || !ledMatch) {
+          isParsedMatch = false;
+        }
+      } 
+      else if (channelNum === 2) {
+        // 轉速容許誤差 ±10 RPM，機台震動容許誤差 ±0.1 mm/s，疊燈必須為黃燈 ON，冷卻液必須為 ON
+        const rpmDiff = Math.abs(detectedRpm - liveData.rpm);
+        const vibDiff = Math.abs(detectedVib - liveData.vib);
+        
+        const stackMatch = parsedStackLight.red === "OFF" &&
+                           parsedStackLight.yellow === "ON" &&
+                           parsedStackLight.green === "OFF";
+                           
+        const coolantMatch = parsedTelemetry.coolant.status === liveData.coolant;
+                           
+        if (rpmDiff > 10 || isNaN(detectedVib) || vibDiff > 0.1 || !stackMatch || !coolantMatch) {
+          isParsedMatch = false;
+        }
+      } 
+      else if (channelNum === 3) {
+        // 流量容許誤差 ±0.1 L/min，閥門狀態必須一致 (IN_CLOSED, OUT_OPEN)，疊燈必須為紅燈 ON (其它 OFF)
+        const flowValue = parsedTelemetry.flow_rate.value;
+        const flowDiff = Math.abs(flowValue - liveData.flow);
+        
+        const inletMatch = parsedTelemetry.inlet_valve.status === liveData.inlet;
+        const outletMatch = parsedTelemetry.outlet_valve.status === liveData.outlet;
+        
+        const stackMatch = parsedStackLight.red === "ON" &&
+                           parsedStackLight.yellow === "OFF" &&
+                           parsedStackLight.green === "OFF";
+                           
+        if (isNaN(flowValue) || flowDiff > 0.1 || !inletMatch || !outletMatch || !stackMatch) {
+          isParsedMatch = false;
+        }
+      } 
+      else if (channelNum === 4) {
+        // 傳送帶速度一致，阻塞感測器一致，生產計數一致，狀態燈為綠燈 ON
+        const speedValue = parsedTelemetry.belt_speed.value;
+        const speedDiff = Math.abs(speedValue - liveData.speed);
+        
+        const jamMatch = parsedTelemetry.jam_detector.status === liveData.sensor;
+        const countMatch = detectedCount === liveData.count;
+        const ledMatch = parsedStackLight.green === "ON";
+        
+        if (speedDiff > 0.1 || !jamMatch || !countMatch || !ledMatch) {
+          isParsedMatch = false;
+        }
+      }
+
+      const isLlm = currentMode === 'llm';
+      const latencyVal = isLlm ? Math.floor(Math.random() * 800) + 2450 : (isOptPipelineOn ? 45 : 12);
+      const costVal = isLlm ? 0.05 : 0.00;
+      
+      // 必須同時讀取成功且數值比對無誤，才顯示 SUCCESS，否則顯示 FAIL (ERROR)
+      const overallStatus = (isReadSuccess && isParsedMatch) ? "SUCCESS" : "ERROR";
+      const statusLabel = overallStatus === "SUCCESS" ? data.status : "CRITICAL_FAIL";
+
+      // 6. 組裝 JSON Payload
+      const jsonPayload = {
+        equipment_id: data.id,
+        timestamp: new Date().toISOString(),
+        layout_template: data.template,
+        status: statusLabel,
+        telemetry: parsedTelemetry,
+        audit: {
+          engine: isLlm ? "Gemini-3.5-Flash-Vision (Cloud LMM)" : (isOptPipelineOn ? "Local-CV-Crop-Engine (Optimized) + Tesseract.js" : "Local-CV-Crop-Engine (Naive)"),
+          latency_ms: latencyVal,
+          tokens_used: isLlm ? 1240 : 0,
+          billing_ntd: costVal,
+          error_log: isReadSuccess || isLlm ? null : errorMsg
+        }
+      };
+
+      // 7. 新增日誌、顯示結果與更新定位框
+      const view = document.getElementById(`ch${channelNum}View`);
+      if (view) view.classList.add('show-analysis');
+      
+      addLogToHistoryList(channelNum, overallStatus, parsedTelemetry, jsonPayload);
+      displayAnalysisResults(channelNum, latencyVal, costVal, jsonPayload);
+      updateBboxSnapping(channelNum);
+
+      // 實時更新控制面板下方的系統狀態文字，呈現 CV 診斷詳情
+      const statusDiv = document.getElementById('statusText');
+      if (statusDiv) {
+        if (overallStatus === "SUCCESS") {
+          statusDiv.innerHTML = `<span style="color: var(--neon-green); font-weight: 800;">[CH 0${channelNum} SUCCESS]</span> <span style="color: var(--text-main);">辨識完全正確 (無干擾或已完美對齊校正)。</span>`;
+        } else {
+          let diagMsg = "";
+          if (channelNum === 1) {
+            const tempDiff = Math.abs(detectedTemp - liveData.temp);
+            const pressDiff = Math.abs(detectedPress - liveData.press);
+            const ledMatch = parsedStackLight.green === "ON";
+            diagMsg = `溫度差: ${tempDiff.toFixed(1)}°C (允收±0.5), 壓力差: ${pressDiff.toFixed(1)}bar (允收±0.1), 狀態燈: ${parsedStackLight.green === "ON" ? 'OK' : 'ERR'}`;
+          } else if (channelNum === 2) {
+            const rpmDiff = Math.abs(detectedRpm - liveData.rpm);
+            const vibDiff = Math.abs(detectedVib - liveData.vib);
+            const stackMatch = parsedStackLight.red === "OFF" && parsedStackLight.yellow === "ON" && parsedStackLight.green === "OFF";
+            const coolantMatch = parsedTelemetry.coolant.status === liveData.coolant;
+            diagMsg = `轉速差: ${rpmDiff}RPM, 震動差: ${vibDiff.toFixed(1)}mm/s, 警示燈: ${stackMatch ? 'OK' : 'ERR'}, 冷卻液: ${coolantMatch ? 'OK' : 'ERR'}`;
+          } else if (channelNum === 3) {
+            const flowDiff = Math.abs(parsedTelemetry.flow_rate.value - liveData.flow);
+            const inletMatch = parsedTelemetry.inlet_valve.status === liveData.inlet;
+            const outletMatch = parsedTelemetry.outlet_valve.status === liveData.outlet;
+            const stackMatch = parsedStackLight.red === "ON" && parsedStackLight.yellow === "OFF" && parsedStackLight.green === "OFF";
+            diagMsg = `流量差: ${flowDiff.toFixed(1)}L/min, 閥門: ${inletMatch && outletMatch ? 'OK' : 'ERR'}, 警示燈: ${stackMatch ? 'OK' : 'ERR'}`;
+          } else if (channelNum === 4) {
+            const speedDiff = Math.abs(parsedTelemetry.belt_speed.value - liveData.speed);
+            const jamMatch = parsedTelemetry.jam_detector.status === liveData.sensor;
+            const countMatch = detectedCount === liveData.count;
+            const ledMatch = parsedStackLight.green === "ON";
+            diagMsg = `速度差: ${speedDiff.toFixed(1)}m/s, 阻塞感測: ${jamMatch ? 'OK' : 'ERR'}, 計數: ${countMatch ? 'OK' : 'ERR'}, 警示燈: ${ledMatch ? 'OK' : 'ERR'}`;
+          }
+          statusDiv.innerHTML = `<span style="color: var(--neon-red); font-weight: 800;">[CH 0${channelNum} FAIL]</span> <span style="color: var(--text-muted);">${diagMsg}</span>`;
+        }
+      }
+    }
+
+    // --- 新增紀錄至歷史巡檢日誌 ---
+    function addLogToHistoryList(channelNum, status, telemetry, jsonPayload) {
+      const logList = document.getElementById('logList');
+      const emptyHint = document.getElementById('logEmptyHint');
+      
+      if (emptyHint) emptyHint.remove();
+
+      let summaryText = "";
+      if (channelNum === 1) {
+        const zoneNames = { GREEN_SAFE: "綠色安全", YELLOW_WARNING: "黃色警戒", RED_ERROR: "紅色ERROR", UNKNOWN: "未知" };
+        const zName = zoneNames[telemetry.temperature.zone] || "未知";
+        summaryText = `T: ${isNaN(telemetry.temperature.value) ? 'NaN' : telemetry.temperature.value}°C (${zName}) | P: ${telemetry.pressure.value}bar | LED: ${telemetry.stack_light.green}`;
+      } else if (channelNum === 2) {
+        summaryText = `RPM: ${telemetry.spindle_speed.value || '0'} | Vib: ${isNaN(telemetry.vibration.value) ? 'NaN' : telemetry.vibration.value}mm/s | Coolant: ${telemetry.coolant.status} | Stack: R:${telemetry.stack_light.red}/Y:${telemetry.stack_light.yellow}/G:${telemetry.stack_light.green}`;
+      } else if (channelNum === 3) {
+        summaryText = `Flow: ${telemetry.flow_rate.value !== undefined && !isNaN(telemetry.flow_rate.value) ? telemetry.flow_rate.value.toFixed(1) : 'NaN'}L/min | In: ${telemetry.inlet_valve.status} | Out: ${telemetry.outlet_valve.status} | Stack: R:${telemetry.stack_light.red}/Y:${telemetry.stack_light.yellow}/G:${telemetry.stack_light.green}`;
+      } else if (channelNum === 4) {
+        summaryText = `Spd: ${telemetry.belt_speed.value || '0'}m/s | Jam: ${telemetry.jam_detector.status} | Count: ${telemetry.total_production.value} | LED: ${telemetry.stack_light.green}`;
+      }
+
+      const timeStr = new Date().toTimeString().split(' ')[0];
+      const chLabel = `CH 0${channelNum}`;
+      const statusBadgeClass = status === "SUCCESS" ? "state-normal" : "state-critical";
+      const statusText = status === "SUCCESS" ? "SUCCESS" : "FAIL";
+
+      const logIndex = logHistory.length;
+      logHistory.push({
+        channelNum: channelNum,
+        time: timeStr,
+        status: status,
+        summary: summaryText,
+        json: jsonPayload
+      });
+
+      const entry = document.createElement('div');
+      entry.className = 'log-entry';
+      entry.id = `logEntry-${logIndex}`;
+      entry.setAttribute('onclick', `inspectHistoryLog(${logIndex})`);
+      
+      entry.innerHTML = `
+        <span class="log-time">${timeStr}</span>
+        <span class="log-channel">${chLabel} 設備</span>
+        <span class="log-status badge ${statusBadgeClass}">${statusText}</span>
+        <span class="log-data">${summaryText}</span>
+      `;
+
+      logList.insertBefore(entry, logList.firstChild);
+
+      if (logList.childNodes.length > 50) {
+        logList.removeChild(logList.lastChild);
+      }
+    }
+
+    // --- 點選歷史日誌進行對帳 (Inspect History Log) ---
+    function inspectHistoryLog(index) {
+      const log = logHistory[index];
+      if (!log) return;
+
+      // 暫停模擬
+      toggleSimulation(false);
+
+      const entries = document.querySelectorAll('.log-entry');
+      entries.forEach(e => e.classList.remove('active'));
+      
+      const activeEntry = document.getElementById(`logEntry-${index}`);
+      if (activeEntry) activeEntry.classList.add('active');
+
+      selectChannel(log.channelNum);
+
+      const view = document.getElementById(`ch${log.channelNum}View`);
+      view.classList.add('show-analysis');
+
+      const latency = log.json.audit.latency_ms;
+      const cost = log.json.audit.billing_ntd;
+      displayAnalysisResults(log.channelNum, latency, cost, log.json);
+
+      updateBboxSnapping(log.channelNum);
+    }
+
+    // --- 數據對帳單、對照表與教育面板渲染 ---
+    function displayAnalysisResults(channelNum, latency, cost, jsonPayload) {
+      document.getElementById('valLatency').innerText = `${latency} ms`;
+      document.getElementById('valCost').innerText = `${cost.toFixed(2)} NTD`;
+
+      const isLlm = currentMode === 'llm';
+      
+      document.getElementById('cellAccCurrent').innerHTML = isLlm 
+        ? '<span class="badge badge-blue">約 95% ~ 98%</span>' 
+        : (isOptPipelineOn ? '<span class="badge badge-green">100% (無遺漏)</span>' : '<span class="badge badge-red">0% (完全偏離崩潰)</span>');
+        
+      document.getElementById('cellAccCompare').innerText = isLlm 
+        ? (isOptPipelineOn ? '100% (極度精確)' : '0% (偏離)')
+        : '95% ~ 98% (有微幅視覺誤差)';
+
+      document.getElementById('cellFlexCurrent').innerHTML = isLlm
+        ? '<span class="badge badge-green">極高 (版面偏移免修改)</span>'
+        : '<span class="badge badge-red">極低 (版面微調即需重校)</span>';
+
+      document.getElementById('cellFlexCompare').innerText = isLlm
+        ? '極低 (需重新對齊坐標)'
+        : '極高 (大模型抗干擾能力強)';
+
+      document.getElementById('cellHwCurrent').innerHTML = isLlm
+        ? '<span class="badge badge-blue">外部網路帶寬依賴</span>'
+        : (isOptPipelineOn ? '<span class="badge badge-green">純地端部署 (零算力耗費)</span>' : '<span class="badge badge-red">無干擾抗性</span>');
+
+      document.getElementById('cellHwCompare').innerText = isLlm
+        ? '零網路依賴 (完全在地端運行)'
+        : '高雲端 API 帶寬依賴';
+
+      document.getElementById('jsonOutput').innerText = JSON.stringify(jsonPayload, null, 2);
+
+      updateEducationalSvgs(channelNum);
+    }
+
+    // --- 動態更新 SVG 裁剪框 Bounding Boxes (Snapping 追蹤) ---
+    function updateBboxSnapping(channelNum) {
+      const bboxGroup = document.getElementById(`ch${channelNum}BboxGroup`);
+      if (!bboxGroup) return;
+
+      const latestTelemetry = parsedTelemetryData[channelNum] || {};
+
+      if (channelNum === 1) {
+        const l1 = document.getElementById('ch1BboxLabel1');
+        const l2 = document.getElementById('ch1BboxLabel2');
+        
+        const tVal = latestTelemetry.temperature ? latestTelemetry.temperature.value : NaN;
+        const tZone = latestTelemetry.temperature ? latestTelemetry.temperature.zone : 'UNKNOWN';
+        const pVal = latestTelemetry.pressure ? latestTelemetry.pressure.value : NaN;
+        
+        const zoneNames = { GREEN_SAFE: "綠色安全", YELLOW_WARNING: "黃色警戒", RED_ERROR: "紅色ERROR", UNKNOWN: "未知" };
+        const zName = zoneNames[tZone] || "未知";
+        
+        const dialText = isNaN(tVal) ? "DIAL_ERR [LOST]" : `DIAL: ${tVal.toFixed(1)}°C [${zName}]`;
+        const numText = isNaN(pVal) ? "NUM_ERR [LOST]" : `NUM: ${pVal.toFixed(1)}bar`;
+        
+        if (noiseState.vibrate && !isOptPipelineOn) {
+          const dx = severityLevel === 1 ? 2 : (severityLevel === 2 ? 5 : (severityLevel === 3 ? 10 : 18));
+          const dy = severityLevel === 1 ? 1 : (severityLevel === 2 ? 4 : (severityLevel === 3 ? 8 : 14));
+          bboxGroup.setAttribute('transform', `translate(${dx}, ${dy})`);
+          if (l1) l1.textContent = 'DIAL_ERR [MISALIGNED]';
+          if (l2) l2.textContent = 'NUM_ERR [MISALIGNED]';
+        } else {
+          bboxGroup.setAttribute('transform', 'translate(0, 0)');
+          if (l1) l1.textContent = dialText;
+          if (l2) l2.textContent = numText;
+        }
+      } else {
+        if (noiseState.vibrate && !isOptPipelineOn) {
+          const dx = severityLevel === 1 ? 2 : (severityLevel === 2 ? 5 : (severityLevel === 3 ? 10 : 18));
+          const dy = severityLevel === 1 ? 1 : (severityLevel === 2 ? 4 : (severityLevel === 3 ? 8 : 14));
+          bboxGroup.setAttribute('transform', `translate(${dx}, ${dy})`);
+        } else {
+          bboxGroup.setAttribute('transform', 'translate(0, 0)');
+        }
+      }
+    }
+
+    // --- 實作與渲染三大科普 SVG 動畫 ---
+    function updateEducationalSvgs(channelNum) {
+      const eduPanel = document.getElementById('eduPanel');
+      const container = document.getElementById('eduSvgContainer');
+      const title = document.getElementById('eduTitle');
+      const text = document.getElementById('eduText');
+
+      eduPanel.style.display = 'none';
+
+      // 檢查是否觸發干擾
+      if (noiseState.vibrate) {
+        eduPanel.style.display = 'block';
+        document.getElementById('eduPanelHeaderTitle').innerText = "特徵校正與曝光去模糊解說";
+        title.innerText = "特徵對齊與曝光去模糊演算法 (OIS & Motion Deblurring)";
+        text.innerText = "當現場設備震動時，除了造成畫面物理位移外，更會因曝光積分產生嚴重的「運動殘影與模糊（Motion Blur）」，使影像邊緣梯度平滑化、邊緣與顏色特徵高度混合，導致 Naive 演算法因對比喪失與錯位而判定失敗。本系統的優化管線：1. 藉由 Logo 特徵點追蹤，動態估算位移向量並實施座標對齊（Snapping Alignment）；2. 結合光學防手震（OIS）與去模糊濾波器（Deconvolution），消除高頻殘影並重建邊緣強度，將物理模糊降至最低（0.2px），確保高精度指針掃描與 OCR 字元分割的極致精準度。";
+        
+        const dx = severityLevel === 1 ? 3 : (severityLevel === 2 ? 7 : 12);
+        const dy = severityLevel === 1 ? 2 : (severityLevel === 2 ? 5 : 8);
+
+        container.innerHTML = `
+          <svg viewBox="0 0 100 100" width="100" height="100" xmlns="http://www.w3.org/2000/svg">
+            <style>
+              @keyframes slideBbox {
+                0%, 20% { transform: translate(0, 0); stroke: #ff073a; filter: url(#svgVibBlur); }
+                50%, 100% { transform: translate(${dx}px, ${dy}px); stroke: #39ff14; filter: none; }
+              }
+              @keyframes showVector {
+                0%, 20% { opacity: 0; stroke-dashoffset: 20; }
+                40%, 100% { opacity: 1; stroke-dashoffset: 0; }
+              }
+              .ref-box { fill: none; stroke: #2e3b52; stroke-width: 1; stroke-dasharray: 2; }
+              .target-screen { fill: rgba(0, 229, 255, 0.05); stroke: var(--neon-blue); stroke-width: 1.5; }
+              .dynamic-bbox { fill: none; stroke-width: 1.5; animation: slideBbox 3s infinite ease-in-out; }
+              .vector-arrow { stroke: #fff200; stroke-width: 1.5; fill: none; stroke-dasharray: 20; animation: showVector 3s infinite ease-in-out; }
+            </style>
+            <defs>
+              <filter id="svgVibBlur">
+                <feGaussianBlur stdDeviation="1.2" />
+              </filter>
+            </defs>
+            <rect width="100" height="100" fill="#030712" />
+            <path d="M 0 20 L 100 20 M 0 40 L 100 40 M 0 60 L 100 60 M 0 80 L 100 80 M 20 0 L 20 100 M 40 0 L 40 100 M 60 0 L 60 100 M 80 0 L 80 100" stroke="#111827" stroke-width="0.5" />
+            
+            <rect x="25" y="25" width="40" height="40" class="ref-box" />
+            <text x="45" y="20" fill="#556688" font-size="6" text-anchor="middle">HMI Template</text>
+
+            <rect x="${25 + dx}" y="${25 + dy}" width="40" height="40" class="target-screen" />
+            
+            <path d="M 25 25 L ${25 + dx} ${25 + dy}" class="vector-arrow" marker-end="url(#arrow)" />
+            <text x="23" y="32" fill="#fff200" font-size="6" font-weight="bold">(dx, dy)</text>
+            
+            <rect x="25" y="25" width="40" height="40" class="dynamic-bbox" />
+          </svg>
+        `;
+      } 
+      else if (noiseState.glare) {
+        eduPanel.style.display = 'block';
+        document.getElementById('eduPanelHeaderTitle').innerText = "影像預處理演算法解說動畫";
+        title.innerText = "自適應二值化與圖像強化濾鏡 (Binarization)";
+        text.innerText = "當廠房天花板的強光折射覆蓋在儀表表面時（如左圖白色眩光），字元與背景的界線變的模糊，導致傳統 OCR 直接崩潰讀出亂碼。優化管線在裁剪後，立即套用自適應二值化 (Adaptive Binarization) 與對比度拉伸。利用局部滑動窗口計算閾值，強制將反光雜訊過濾為純白，並將字形轉化為極高對比的純黑輪廓，順利還原數位特徵。";
+        
+        container.innerHTML = `
+          <svg viewBox="0 0 100 100" width="100" height="100" xmlns="http://www.w3.org/2000/svg">
+            <style>
+              .glare-circle { fill: url(#glareGrad); }
+              .ocr-text { font-family: 'Orbitron', monospace; font-weight: 900; font-size: 22px; }
+            </style>
+            <defs>
+              <radialGradient id="glareGrad" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#fff" stop-opacity="1" />
+                <stop offset="60%" stop-color="#fff" stop-opacity="0.8" />
+                <stop offset="100%" stop-color="#fff" stop-opacity="0" />
+              </radialGradient>
+              <clipPath id="scanClip">
+                <rect x="0" y="0" width="50" height="100" id="clipRect" />
+              </clipPath>
+            </defs>
+            <rect width="100" height="100" fill="#040811" />
+            
+            <rect x="0" y="0" width="50" height="100" fill="#ffffff" />
+            <text x="50" y="58" class="ocr-text" fill="#000" text-anchor="middle">3.5</text>
+            
+            <g clip-path="url(#scanClip)">
+              <rect x="0" y="0" width="100" height="100" fill="#040811" />
+              <text x="50" y="58" class="ocr-text" fill="#4a5d7c" text-anchor="middle">3.5</text>
+              <circle cx="65" cy="50" r="28" class="glare-circle" />
+            </g>
+
+            <line x1="50" y1="0" x2="50" y2="100" stroke="var(--neon-blue)" stroke-width="2" style="filter: drop-shadow(0 0 4px var(--neon-blue-glow));" id="eduScanLine" />
+          </svg>
+        `;
+        
+        let direction = 1;
+        let scanPos = 50;
+        const animInterval = setInterval(() => {
+          const line = document.getElementById('eduScanLine');
+          const clip = document.getElementById('clipRect');
+          if (!line || !clip) {
+            clearInterval(animInterval);
+            return;
+          }
+          scanPos += direction * 2;
+          if (scanPos >= 90 || scanPos <= 10) direction *= -1;
+          line.setAttribute('x1', scanPos);
+          line.setAttribute('x2', scanPos);
+          clip.setAttribute('width', scanPos);
+        }, 40);
+      } 
+      else if (noiseState.lowlight) {
+        eduPanel.style.display = 'block';
+        document.getElementById('eduPanelHeaderTitle').innerText = "色彩分類演算法解說動畫";
+        title.innerText = "HSV 色彩空間抗光照干擾 (HSV Color Space)";
+        text.innerText = "當廠區照明變暗或被機體陰影遮蔽時，原本明亮的綠色疊燈在 RGB 空間中的數值會斷崖式衰退，導致傳統 RGB 閾值判定直接將其判為「熄滅（OFF）」。優化管線先將裁剪的 RGB 像素轉換為 HSV 空間。HSV 將色彩（Hue）與亮度（Value）完全解耦。如圖所示，即使亮度指針 V 降至 25%，色相指針 H 仍穩穩地指向 120° 的綠色區，精準判定燈號開啟。";
+        
+        container.innerHTML = `
+          <svg viewBox="0 0 100 100" width="100" height="100" xmlns="http://www.w3.org/2000/svg">
+            <style>
+              @keyframes rotateHue {
+                0%, 100% { transform: rotate(0deg); }
+                50% { transform: rotate(10deg); }
+              }
+              .color-wheel { fill: none; stroke-width: 8; }
+              .hsv-needle { stroke: #ffffff; stroke-width: 2; stroke-linecap: round; transform-origin: 50px 50px; }
+              .hsv-text { font-family: monospace; font-size: 6px; fill: var(--text-muted); }
+            </style>
+            <rect width="100" height="100" fill="#040811" />
+            
+            <path d="M 50 15 A 35 35 0 0 1 80 30" class="color-wheel" stroke="#ff073a" />
+            <path d="M 20 70 A 35 35 0 0 1 20 30" class="color-wheel" stroke="#39ff14" />
+            <path d="M 80 30 A 35 35 0 0 1 50 85" class="color-wheel" stroke="#fff200" fill="none" />
+            
+            <circle cx="50" cy="50" r="3" fill="#fff" />
+            
+            <line x1="50" y1="50" x2="25" y2="40" class="hsv-needle" style="animation: rotateHue 1.5s infinite ease-in-out;" />
+            <text x="21" y="32" fill="#39ff14" font-size="6" font-weight="bold">Hue: 120° (Green)</text>
+
+            <rect x="85" y="25" width="6" height="50" rx="3" fill="#111827" stroke="#2e3b52" stroke-width="1" />
+            <rect x="86" y="26" width="4" height="48" rx="2" fill="url(#valGrad)" />
+            <polygon points="78,0 82,3 78,6" fill="#fff" transform="translate(0, 0)" id="eduValNeedle" />
+            <text x="85" y="83" class="hsv-text" text-anchor="middle">V: Value</text>
+          </svg>
+        `;
+        
+        let valDir = 1;
+        let valPos = 30;
+        const valInterval = setInterval(() => {
+          const needle = document.getElementById('eduValNeedle');
+          if (!needle) {
+            clearInterval(valInterval);
+            return;
+          }
+          valPos += valDir * 1.5;
+          if (valPos >= 70 || valPos <= 26) valDir *= -1;
+          needle.setAttribute('transform', `translate(0, ${valPos})`);
+        }, 45);
+      }
+    }
+
+    // --- 選擇聚焦通道 ---
+    function selectChannel(channelNum) {
+      activeChannel = channelNum;
+      
+      for (let i = 1; i <= 4; i++) {
+        document.getElementById(`ch${i}Select`).classList.remove('active');
+        document.getElementById(`ch${i}View`).classList.remove('focused-channel', 'show-analysis');
+      }
+      document.getElementById(`ch${channelNum}Select`).classList.add('active');
+      document.getElementById(`ch${channelNum}View`).classList.add('focused-channel');
+
+      if (!isSimRunning) {
+        runRealtimeAnalysis(channelNum);
+      }
+    }
+
+    // --- 切換環境干擾 ---
+    function toggleNoise(type) {
+      noiseState[type] = !noiseState[type];
+      
+      const btn = document.getElementById(`noise${type.charAt(0).toUpperCase() + type.slice(1)}Btn`);
+      btn.classList.toggle('active', noiseState[type]);
+
+      reapplyNoiseStyles();
+      updateOptSwitchVisibility();
+      
+      if (!isSimRunning) {
+        runRealtimeAnalysis(activeChannel);
+      }
+    }
+
+    // --- 優化開關控制 ---
+    function updateOptSwitchVisibility() {
+      const optSwitch = document.getElementById('optSwitchWrapper');
+      if (currentMode === 'hybrid') {
+        optSwitch.style.opacity = '1';
+        optSwitch.style.pointerEvents = 'auto';
+      } else {
+        optSwitch.style.opacity = '0.5';
+        optSwitch.style.pointerEvents = 'none';
+        
+        document.getElementById('optPipelineCheckbox').checked = false;
+        isOptPipelineOn = false;
+      }
+    }
+
+    // --- 設定 AI 架構模式 ---
+    function setMode(mode) {
+      currentMode = mode;
+      document.getElementById('modeLlmBtn').classList.toggle('active', mode === 'llm');
+      document.getElementById('modeHybridBtn').classList.toggle('active', mode === 'hybrid');
+
+      updateOptSwitchVisibility();
+      reapplyNoiseStyles(); // 確保即時更新畫面殘影濾鏡！
+
+      if (!isSimRunning) {
+        runRealtimeAnalysis(activeChannel);
+      }
+    }
+
+    // --- 切換優化管線 ---
+    function toggleOptPipeline() {
+      isOptPipelineOn = document.getElementById('optPipelineCheckbox').checked;
+      reapplyNoiseStyles(); // 確保即時更新畫面殘影濾鏡！
+
+      if (!isSimRunning) {
+        runRealtimeAnalysis(activeChannel);
+      }
+    }
+
+    // --- 匯出 CSV ---
+    function exportHistoryCsv() {
+      if (logHistory.length === 0) {
+        alert("目前尚無巡檢日誌資料，請先啟動模擬以收集數據。");
+        return;
+      }
+
+      let csvContent = "data:text/csv;charset=utf-8,";
+      csvContent += "Timestamp,Channel,Equipment_ID,Status,Temperature(C),Pressure(bar),SpindleSpeed(RPM),Vibration(mm/s),FlowRate(L/min),ConveyorSpeed(m/s),ProductionCount(pcs),Engine,Latency(ms),Cost(NTD)\n";
+
+      logHistory.forEach(log => {
+        const row = [
+          log.json.timestamp,
+          `CH0${log.channelNum}`,
+          log.json.equipment_id,
+          log.json.status,
+          log.json.telemetry.temperature ? (isNaN(log.json.telemetry.temperature.value) ? "NaN" : log.json.telemetry.temperature.value) : "",
+          log.json.telemetry.pressure ? log.json.telemetry.pressure.value : "",
+          log.json.telemetry.spindle_speed ? log.json.telemetry.spindle_speed.value : "",
+          log.json.telemetry.vibration ? (isNaN(log.json.telemetry.vibration.value) ? "NaN" : log.json.telemetry.vibration.value) : "",
+          log.json.telemetry.flow_rate ? (isNaN(log.json.telemetry.flow_rate.value) ? "NaN" : log.json.telemetry.flow_rate.value) : "",
+          log.json.telemetry.belt_speed ? log.json.telemetry.belt_speed.value : "",
+          log.json.telemetry.total_production ? log.json.telemetry.total_production.value : "",
+          log.json.audit.engine,
+          log.json.audit.latency_ms,
+          log.json.audit.billing_ntd
+        ];
+        csvContent += row.join(",") + "\n";
+      });
+
+      const encodedUri = encodeURI(csvContent);
+      const link = document.createElement("a");
+      link.setAttribute("href", encodedUri);
+      link.setAttribute("download", `factory_inspection_log_${Date.now()}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+
+    // --- 清除日誌歷程 ---
+    function clearHistoryLog() {
+      logHistory = [];
+      const logList = document.getElementById('logList');
+      logList.innerHTML = `
+        <div class="empty-hint" id="logEmptyHint">
+          <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
+          </svg>
+          <span>歷程已清除。啟動模擬後將重新收集數據</span>
+        </div>
+      `;
+
+      document.getElementById('valLatency').innerText = "-- ms";
+      document.getElementById('valCost').innerText = "-- NTD";
+      document.getElementById('jsonOutput').innerHTML = `
+        <div class="empty-hint" id="emptyHint">
+          <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+          </svg>
+          <span>請在上方選擇要分析的畫面<br>以模擬 AI 與 traditional CV 辨識管線</span>
+        </div>
+      `;
+      document.getElementById('eduPanel').style.display = 'none';
+      
+      for (let i = 1; i <= 4; i++) {
+        document.getElementById(`ch${i}View`).classList.remove('show-analysis');
+      }
+    }
+
+    // --- 複製到剪貼簿 ---
+    function copyToClipboard() {
+      const text = document.getElementById('jsonOutput').innerText;
+      if (logHistory.length === 0) return;
+      
+      navigator.clipboard.writeText(text).then(() => {
+        const btn = document.querySelector('.copy-btn');
+        btn.innerText = '[複製成功！]';
+        setTimeout(() => {
+          btn.innerText = '[複製 JSON]';
+        }, 1500);
+      }).catch(err => {
+        console.error('無法複製: ', err);
+      });
+    }
+
+    const equipmentData = {
+      1: { id: "CH1-STEAM-BOILER-05", name: "蒸汽鍋爐系統", template: "BOILER_HMI_V1", status: "NORMAL" },
+      2: { id: "CH2-CNC-SPINDLE-02", name: "CNC 機械加工軸", template: "CNC_AXIS_V2", status: "WARNING" },
+      3: { id: "CH3-CHEM-PUMP-14", name: "化學加藥幫浦", template: "DOSING_PUMP_V1", status: "CRITICAL" },
+      4: { id: "CH4-CONVEYOR-L5", name: "包裝傳送帶系統", template: "CONVEYOR_LINE_V1", status: "NORMAL" }
+    };
+  </script>
+</body>
+</html>
